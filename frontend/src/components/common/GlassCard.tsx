@@ -14,42 +14,26 @@ interface GlassCardProps extends React.HTMLAttributes<HTMLElement> {
 }
 
 const VARIANT_CLASSES: Record<GlassVariant, string> = {
-  card: 'glass-surface',
-  chip: 'glass-surface-chip',
-  pill: 'glass-surface-pill',
-};
-
-const GLOW_CLASSES: Record<GlassGlow, string> = {
-  cyan: '',
-  red: 'glass-glow-red',
-  amber: 'glass-glow-amber',
-  violet: 'glass-glow-violet',
-  green: 'glass-glow-green',
+  card: 'glass-fade',
+  chip: 'glass-fade-pill',
+  pill: 'glass-fade-pill',
 };
 
 export const GlassCard: React.FC<GlassCardProps> = ({
   as = 'div',
   variant = 'card',
-  glow = 'cyan',
-  interactive = false,
-  selected = false,
+  glow: _glow = 'cyan',
+  interactive: _interactive = false,
+  selected: _selected = false,
   pulseCritical = false,
   className = '',
   children,
   ...rest
 }) => {
   const Component = as;
-  const selectedClass = selected
-    ? glow === 'violet'
-      ? 'glass-selected-violet'
-      : 'glass-selected'
-    : '';
 
   const classes = [
     VARIANT_CLASSES[variant],
-    GLOW_CLASSES[glow],
-    interactive ? 'glass-interactive' : '',
-    selectedClass,
     pulseCritical ? 'pulse-critical-soft' : '',
     className,
   ]

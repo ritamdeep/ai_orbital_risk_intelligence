@@ -1,15 +1,6 @@
-import React from 'react';
-import {
-  Orbit,
-  Search,
-  Bell,
-  Settings,
-  Database,
-  Radio,
-  Layers,
-} from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Orbit, ArrowUpRight } from 'lucide-react';
 import { useOrbitalIntelligence } from '../../context/OrbitalIntelligenceContext';
-import { GlassCard } from '../common/GlassCard';
 
 export type NavPage = 'overview' | 'satellites' | 'risk' | 'impact' | 'alerts';
 
@@ -19,122 +10,148 @@ interface NavbarProps {
   activeAlertCount: number;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ currentPage, onSelectPage, activeAlertCount }) => {
-  const { overallFidelity } = useOrbitalIntelligence();
+const NAV_ITEMS: { id: NavPage; label: string; hasBadge?: boolean }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'satellites', label: 'Satellites' },
+  { id: 'risk', label: 'Risk' },
+  { id: 'impact', label: 'Impact' },
+  { id: 'alerts', label: 'Alerts', hasBadge: true },
+];
 
-  const navItems: { id: NavPage; label: string; badge?: number }[] = [
-    { id: 'overview', label: 'Overview' },
-    { id: 'satellites', label: 'Satellite Intelligence' },
-    { id: 'risk', label: 'Risk Analysis' },
-    { id: 'impact', label: 'Mission Impact' },
-    { id: 'alerts', label: 'Alerts Centre', badge: activeAlertCount },
-  ];
+export const Navbar: React.FC<NavbarProps> = ({
+  currentPage,
+  onSelectPage,
+  activeAlertCount,
+}) => {
+  const { overallFidelity } = useOrbitalIntelligence();
+  const navRef = useRef<HTMLElement | null>(null);
+  const linkRefs = useRef<Partial<Record<NavPage, HTMLAnchorElement | null>>>({});
+  const [indicator, setIndicator] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+
+  const measureIndicator = () => {
+    const navEl = navRef.current;
+    const activeEl = linkRefs.current[currentPage];
+    if (!navEl || !activeEl) return;
+    const navRect = navEl.getBoundingClientRect();
+    const linkRect = activeEl.getBoundingClientRect();
+    setIndicator({
+      left: linkRect.left - navRect.left + navEl.scrollLeft,
+      width: linkRect.width,
+      ready: true,
+    });
+  };
+
+  useLayoutEffect(() => {
+    measureIndicator();
+  }, [currentPage, activeAlertCount]);
+
+  useEffect(() => {
+    window.addEventListener('resize', measureIndicator);
+    document.fonts?.ready?.then(measureIndicator);
+    return () => window.removeEventListener('resize', measureIndicator);
+  }, [currentPage]);
+
+  const fidelityDotClass =
+    overallFidelity === 'Live'
+      ? 'bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.85)]'
+      : overallFidelity === 'Partial'
+      ? 'bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.8)]'
+      : 'bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.7)]';
+
+  const fidelityLabel =
+    overallFidelity === 'Live'
+      ? 'LIVE TELEMETRY'
+      : overallFidelity === 'Partial'
+      ? 'HYBRID FEED'
+      : 'SIMULATED';
+
+  const handleAnchorClick = (e: React.MouseEvent<HTMLAnchorElement>, page: NavPage) => {
+    e.preventDefault();
+    onSelectPage(page);
+  };
 
   return (
-    <header className="sticky top-0 z-50 bg-[#030712]/65 backdrop-blur-xl border-b border-white/[0.08] transition-all">
-      {/* Top Status / Telemetry Fidelity Pill in Top-Right Corner */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-1 flex justify-end">
-        {overallFidelity === 'Live' && (
-          <div className="inline-flex items-center space-x-1.5 px-3 py-0.5 rounded-full text-[11px] font-sans font-semibold tracking-[0.06em] uppercase bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 shadow-glow-green">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <Radio className="w-3 h-3 text-emerald-400" />
-            <span>LIVE TELEMETRY (REAL)</span>
-          </div>
-        )}
-
-        {overallFidelity === 'Partial' && (
-          <div className="inline-flex items-center space-x-1.5 px-3 py-0.5 rounded-full text-[11px] font-sans font-semibold tracking-[0.06em] uppercase bg-amber-500/15 border border-amber-400/40 text-amber-200 shadow-glow-amber">
-            <span className="w-2 h-2 rounded-full bg-amber-400" />
-            <Layers className="w-3 h-3 text-amber-400" />
-            <span>PARTIAL TELEMETRY (HYBRID)</span>
-          </div>
-        )}
-
-        {overallFidelity === 'Mock' && (
-          <div className="inline-flex items-center space-x-1.5 px-3 py-0.5 rounded-full text-[11px] font-sans font-semibold tracking-[0.06em] uppercase bg-white/[0.06] border border-white/15 text-[#b4c6dc]">
-            <Database className="w-3 h-3 text-cyan-400" />
-            <span>SIMULATED DATA (MOCK)</span>
-          </div>
-        )}
-      </div>
-
-      {/* Main Navbar Row */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-3">
-        <div className="flex items-center justify-between gap-4">
-          {/* Left: Brand & Logo */}
-          <div
-            className="flex items-center space-x-3 cursor-pointer shrink-0 group"
-            onClick={() => onSelectPage('overview')}
+    <header className="sticky top-0 z-50 bg-[#040714]/78 backdrop-blur-xl border-b border-white/[0.08]">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        {/* Left Group: Brand Logo immediately followed by Nav Links */}
+        <div className="flex items-center gap-4 sm:gap-7 lg:gap-9 min-w-0 flex-1">
+          <a
+            href="#overview"
+            onClick={(e) => handleAnchorClick(e, 'overview')}
+            className="flex items-center gap-2.5 sm:gap-3 shrink-0 group text-left focus-visible:outline-none"
           >
-            <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-cyan-400 via-sky-500 to-indigo-600 flex items-center justify-center text-white shadow-glow-cyan group-hover:shadow-glow-cyan-strong transition-shadow">
-              <Orbit className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <span className="font-display text-lg font-bold tracking-[-0.02em] text-white">
-                  ASTRAVIGIL
-                </span>
-                <span className="text-[10px] font-sans font-semibold uppercase tracking-[0.08em] px-2 py-0.5 border border-cyan-400/35 text-cyan-300 bg-cyan-500/15 rounded-full">
-                  AEROSPACE
-                </span>
-              </div>
-              <p className="text-xs text-[#94adc9] hidden lg:block font-sans">
-                Orbital Risk Intelligence & Satellite Continuity Platform
-              </p>
-            </div>
-          </div>
+            <span className="w-8 h-8 border border-cyan-400/45 bg-cyan-500/10 flex items-center justify-center text-cyan-300 transition-colors duration-200 group-hover:border-cyan-300 group-hover:bg-cyan-400/20">
+              <Orbit className="w-4 h-4" />
+            </span>
+            <span className="flex flex-col leading-none">
+              <span className="nav-logo text-[clamp(0.8rem,2.4vw,1.1rem)] font-normal uppercase tracking-[0.2em] text-white">
+                ASTRAVIGIL
+              </span>
+              <span className="mt-1 hidden md:inline-flex items-center gap-1.5 text-[9px] font-sans uppercase tracking-[0.24em] text-[#8fa3c4]">
+                <span className={`w-1.5 h-1.5 rounded-full ${fidelityDotClass}`} />
+                <span>{fidelityLabel}</span>
+              </span>
+            </span>
+          </a>
 
-          {/* Center: Rounded Glass Pill Navigation Container */}
-          <GlassCard
-            as="nav"
-            variant="pill"
-            aria-label="Primary navigation"
-            className="flex items-center p-1.5 shrink-0 overflow-x-auto max-w-full"
+          {/* Tiny Uppercase Anchor Links positioned directly after the logo on the left */}
+          <nav
+            ref={navRef}
+            aria-label="Section navigation"
+            className="relative flex items-center justify-start gap-4 sm:gap-6 lg:gap-7 overflow-x-auto py-1 min-w-0"
           >
-            {navItems.map((item) => {
+            {NAV_ITEMS.map((item) => {
               const isActive = currentPage === item.id;
               return (
-                <button
+                <a
                   key={item.id}
-                  onClick={() => onSelectPage(item.id)}
-                  className={`relative flex items-center space-x-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-sans font-medium transition-all duration-200 whitespace-nowrap ${
-                    isActive
-                      ? 'glass-selected bg-cyan-500/20 text-cyan-200 font-semibold'
-                      : 'text-[#b4c6dc] hover:text-white hover:bg-white/[0.06]'
+                  ref={(el) => {
+                    linkRefs.current[item.id] = el;
+                  }}
+                  href={`#${item.id}`}
+                  onClick={(e) => handleAnchorClick(e, item.id)}
+                  aria-current={isActive ? 'location' : undefined}
+                  className={`relative py-1.5 inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-sans font-semibold uppercase tracking-[0.2em] sm:tracking-[0.22em] whitespace-nowrap transition-colors duration-200 ${
+                    isActive ? 'text-white' : 'text-[#f8fafc]/55 hover:text-white'
                   }`}
                 >
                   <span>{item.label}</span>
-                  {item.badge !== undefined && item.badge > 0 && (
-                    <span className="ml-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-data font-semibold flex items-center justify-center shrink-0 shadow-glow-red">
-                      {item.badge}
+                  {item.hasBadge && activeAlertCount > 0 && (
+                    <span className="font-mono text-[10px] tracking-normal text-[#ff5c6c] font-semibold">
+                      [{activeAlertCount}]
                     </span>
                   )}
-                </button>
+                </a>
               );
             })}
-          </GlassCard>
 
-          {/* Right: Circular Icon Actions */}
-          <div className="flex items-center space-x-2 shrink-0">
-            <button
-              aria-label="Search"
-              className="w-9 h-9 rounded-full bg-white/[0.05] border border-white/10 flex items-center justify-center text-[#b4c6dc] hover:text-white hover:border-cyan-400/40 hover:shadow-glow-cyan transition-all duration-200"
-            >
-              <Search className="w-4 h-4" />
-            </button>
-            <button
-              aria-label="Notifications"
-              className="w-9 h-9 rounded-full bg-white/[0.05] border border-white/10 flex items-center justify-center text-[#b4c6dc] hover:text-white hover:border-cyan-400/40 hover:shadow-glow-cyan transition-all duration-200"
-            >
-              <Bell className="w-4 h-4" />
-            </button>
-            <button
-              aria-label="Settings"
-              className="w-9 h-9 rounded-full bg-white/[0.05] border border-white/10 flex items-center justify-center text-[#b4c6dc] hover:text-white hover:border-cyan-400/40 hover:shadow-glow-cyan transition-all duration-200"
-            >
-              <Settings className="w-4 h-4" />
-            </button>
-          </div>
+            {/* Single GPU-composited sliding underline that tracks scroll position */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 bottom-0 h-[1.5px] w-px bg-[#22d3ee] shadow-[0_0_10px_rgba(34,211,238,0.85)] origin-left transition-[transform,opacity] duration-300 ease-out"
+              style={{
+                opacity: indicator.ready ? 1 : 0,
+                transform: `translate3d(${indicator.left}px, 0, 0) scaleX(${indicator.width})`,
+              }}
+            />
+          </nav>
+        </div>
+
+        {/* Far Right: Outlined Button That Fills on Hover -> Smooth-scrolls to Risk */}
+        <div className="flex items-center shrink-0">
+          <a
+            href="#risk"
+            onClick={(e) => handleAnchorClick(e, 'risk')}
+            className="btn-nav-outline !px-2.5 sm:!px-4"
+          >
+            <span className="hidden sm:inline">Risk Console</span>
+            <span className="sm:hidden">Risk</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </a>
         </div>
       </div>
     </header>

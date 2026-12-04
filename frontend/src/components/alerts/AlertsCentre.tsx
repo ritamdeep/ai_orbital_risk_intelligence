@@ -12,8 +12,6 @@ import {
 import { formatEnum } from '../../utils/textFormatters';
 import { PHYSICAL_SEVERITY_THRESHOLDS } from '../../constants/screeningConfig';
 import { StatusDropdown } from './StatusDropdown';
-import { ConjunctionDossierDrawer } from './ConjunctionDossierDrawer';
-import { GlassCard } from '../common/GlassCard';
 import {
   Bell,
   ShieldAlert,
@@ -47,11 +45,10 @@ export const AlertsCentre: React.FC<AlertsCentreProps> = ({
   onNavigateToRisk,
   onNavigateToContinuity,
 }) => {
-  const { satellites, overallFidelity } = useOrbitalIntelligence();
+  const { satellites, overallFidelity, openDossier } = useOrbitalIntelligence();
   const [statusFilter, setStatusFilter] = useState<'ALL' | InvestigationStatus>('ALL');
   const [sortBy, setSortBy] = useState<AlertSortOption>('soonest_tca');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [activeDossierEvent, setActiveDossierEvent] = useState<ConjunctionEvent | null>(null);
   const [highlightedEventId, setHighlightedEventId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [, setTimerTick] = useState<number>(0);
@@ -86,21 +83,10 @@ export const AlertsCentre: React.FC<AlertsCentreProps> = ({
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const eventParam = params.get('event');
-      const targetId = eventParam || selectedConjunction?.conjunction_id;
-
-      if (targetId) {
-        const found = conjunctions.find((c) => c.conjunction_id === targetId);
+      if (eventParam) {
+        const found = conjunctions.find((c) => c.conjunction_id === eventParam);
         if (found) {
-          setHighlightedEventId(targetId);
-          setActiveDossierEvent(found);
-
-          setTimeout(() => {
-            const el = rowRefs.current[targetId];
-            if (el) {
-              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-          }, 150);
-
+          setHighlightedEventId(eventParam);
           const timer = setTimeout(() => {
             setHighlightedEventId(null);
           }, 3000);
@@ -108,7 +94,7 @@ export const AlertsCentre: React.FC<AlertsCentreProps> = ({
         }
       }
     }
-  }, [conjunctions, selectedConjunction]);
+  }, [conjunctions]);
 
   const handleStatusChange = (eventId: string, newStatus: InvestigationStatus) => {
     onUpdateStatus(eventId, newStatus);
@@ -185,16 +171,16 @@ export const AlertsCentre: React.FC<AlertsCentreProps> = ({
     const isTier1 = tier === 'TIER_1_CRITICAL' || score >= 85;
     const isTier2 = !isTier1 && (tier === 'TIER_2_HIGH' || score >= 70);
 
-    let chipClasses = 'bg-violet-500/15 border-violet-400/40 text-violet-200 shadow-glow-violet';
+    let chipClasses = 'bg-violet-500/15 text-violet-200';
     if (isTier1) {
-      chipClasses = 'bg-rose-500/15 border-rose-400/45 text-rose-200 shadow-glow-red';
+      chipClasses = 'bg-rose-500/15 text-rose-200';
     } else if (isTier2) {
-      chipClasses = 'bg-amber-500/15 border-amber-400/45 text-amber-200 shadow-glow-amber';
+      chipClasses = 'bg-amber-500/15 text-amber-200';
     }
 
     return (
       <span
-        className={`px-2.5 py-0.5 rounded-full text-[11px] font-sans font-semibold border tracking-wide whitespace-nowrap ${chipClasses}`}
+        className={`px-2.5 py-0.5 rounded-full text-[11px] font-sans font-semibold tracking-wide whitespace-nowrap ${chipClasses}`}
       >
         Mission criticality <span className="font-data">{score}</span> · {formattedTier}
       </span>
@@ -202,32 +188,28 @@ export const AlertsCentre: React.FC<AlertsCentreProps> = ({
   };
 
   return (
-    <div className="w-full space-y-5 select-none relative">
+    <div className="w-full space-y-6 select-none relative">
       {/* Floating Toast Notification */}
       {toastMessage && (
-        <GlassCard
-          variant="chip"
-          glow="cyan"
+        <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 px-4 py-3 text-xs font-sans font-medium text-cyan-200 flex items-center space-x-2.5"
+          className="glass-fade-popover fixed bottom-6 right-6 z-50 px-4 py-3 text-xs font-sans font-medium text-cyan-200 flex items-center space-x-2.5"
         >
-          <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0" />
+          <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0" strokeWidth={1.6} />
           <span>{toastMessage}</span>
-        </GlassCard>
+        </div>
       )}
 
       {/* Top Page Header (Consistent Across All Pages) */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300 shadow-glow-cyan shrink-0">
-              <Bell className="w-5 h-5" />
-            </div>
+            <Bell className="w-6 h-6 text-cyan-300 shrink-0" strokeWidth={1.5} />
             <h1 className="type-page-title">Orbital Risk Alerts Centre</h1>
             <span
               aria-live="polite"
-              className="px-3 py-1 text-xs font-sans font-semibold rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 shadow-glow-cyan"
+              className="px-3 py-1 text-xs font-sans font-semibold rounded-full bg-cyan-500/15 text-cyan-200"
             >
               <span className="font-data">{filteredEvents.length}</span> Events
             </span>
@@ -242,10 +224,10 @@ export const AlertsCentre: React.FC<AlertsCentreProps> = ({
           </p>
         </div>
 
-        {/* Sort & Search Glass Controls */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <GlassCard variant="chip" className="relative flex items-center px-3 py-1.5">
-            <Search className="w-4 h-4 text-[#94adc9] mr-2 shrink-0" />
+        {/* Sort & Search Borderless Feathered Controls */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="glass-fade-pill relative flex items-center px-3.5 py-1.5">
+            <Search className="w-4 h-4 text-[#94adc9] mr-2 shrink-0" strokeWidth={1.6} />
             <input
               type="text"
               placeholder="Filter name or ID..."
@@ -253,13 +235,10 @@ export const AlertsCentre: React.FC<AlertsCentreProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               className="bg-transparent text-xs sm:text-sm text-white placeholder-[#94adc9] focus:outline-none font-sans w-40 sm:w-48"
             />
-          </GlassCard>
+          </div>
 
-          <GlassCard
-            variant="chip"
-            className="flex items-center space-x-2 px-3 py-1.5 text-xs sm:text-sm font-sans text-slate-200"
-          >
-            <ArrowUpDown className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+          <div className="glass-fade-pill flex items-center space-x-2 px-3.5 py-1.5 text-xs sm:text-sm font-sans text-slate-200">
+            <ArrowUpDown className="w-3.5 h-3.5 text-cyan-400 shrink-0" strokeWidth={1.6} />
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as AlertSortOption)}
@@ -276,17 +255,16 @@ export const AlertsCentre: React.FC<AlertsCentreProps> = ({
                 Highest criticality
               </option>
             </select>
-          </GlassCard>
+          </div>
         </div>
       </div>
 
-      {/* Filter Pills Bar */}
+      {/* Filter Pills Bar (Borderless Feathered Pill) */}
       <div className="flex items-center overflow-x-auto pb-1">
-        <GlassCard
-          variant="pill"
+        <div
           role="tablist"
           aria-label="Conjunction status filters"
-          className="flex items-center p-1.5 shrink-0 gap-1"
+          className="glass-fade-pill flex items-center p-1.5 shrink-0 gap-1"
         >
           {(['ALL', 'UNREVIEWED', 'UNDER_EVALUATION', 'MONITORING', 'DISMISSED'] as const).map(
             (st) => {
@@ -300,10 +278,10 @@ export const AlertsCentre: React.FC<AlertsCentreProps> = ({
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setStatusFilter(st)}
-                  className={`relative flex items-center space-x-1.5 px-3.5 py-1.5 rounded-full text-xs font-sans font-medium transition-all duration-200 whitespace-nowrap ${
+                  className={`relative flex items-center space-x-1.5 px-3.5 py-1.5 rounded-full text-xs font-sans font-medium transition-all duration-200 whitespace-nowrap border-0 ${
                     isActive
-                      ? 'glass-selected bg-cyan-500/20 text-cyan-200 font-semibold'
-                      : 'border border-transparent text-[#b4c6dc] hover:text-white hover:bg-white/[0.06]'
+                      ? 'bg-cyan-500/20 text-cyan-200 font-semibold'
+                      : 'bg-transparent text-[#b4c6dc] hover:text-white hover:bg-white/[0.06]'
                   }`}
                 >
                   <span>{label}</span>
@@ -320,15 +298,17 @@ export const AlertsCentre: React.FC<AlertsCentreProps> = ({
               );
             }
           )}
-        </GlassCard>
+        </div>
       </div>
 
-      {/* MAIN ALERTS CONTAINER — ONE SINGLE GlassCard (NO backdrop-filter on individual rows!) */}
-      <GlassCard className="overflow-hidden">
+      <div className="divider-h" aria-hidden="true" />
+
+      {/* MAIN ALERTS STREAM — Borderless Feathered Frosted Backdrop + Hairline Rows */}
+      <div data-stagger-card className="glass-fade py-2">
         {/* Scientific Rule #1 Note Strip */}
-        <div className="bg-white/[0.03] border-b border-white/[0.08] px-5 sm:px-6 py-3 text-xs text-[#b4c6dc] flex flex-col sm:flex-row sm:items-center justify-between gap-2 font-sans">
+        <div className="py-3 text-xs text-[#b4c6dc] flex flex-col sm:flex-row sm:items-center justify-between gap-2 font-sans">
           <div className="flex items-start sm:items-center space-x-2">
-            <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5 sm:mt-0" />
+            <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5 sm:mt-0" strokeWidth={1.6} />
             <span className="leading-relaxed">
               <strong className="text-slate-100 font-semibold">Scientific Rule #1:</strong> Preliminary close-approach screening is based on public SGP4 mean elements and does not constitute a certified Conjunction Data Message (CDM).
             </span>
@@ -338,8 +318,10 @@ export const AlertsCentre: React.FC<AlertsCentreProps> = ({
           </span>
         </div>
 
+        <div className="divider-h-subtle" aria-hidden="true" />
+
         {/* Legend strip */}
-        <div className="bg-white/[0.015] border-b border-white/[0.08] px-5 sm:px-6 py-2.5 text-xs text-[#94adc9] font-sans flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="py-2.5 text-xs text-[#94adc9] font-sans flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="flex items-center space-x-2">
             <span className="w-2.5 h-2.5 rounded-sm bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.7)] shrink-0" />
             <span>Left edge = physical miss distance.</span>
@@ -351,10 +333,15 @@ export const AlertsCentre: React.FC<AlertsCentreProps> = ({
           <span className="text-slate-200 font-semibold">Assessed independently.</span>
         </div>
 
-        {/* SMOOTH-SCROLLING EVENT ROWS LIST (Plain translucent rows, hairline dividers, hover glow only) */}
-        <div className="divide-y divide-white/[0.08] max-h-[68vh] overflow-y-auto scroll-smooth">
+        <div className="divider-h" aria-hidden="true" />
+
+        {/* SMOOTH-SCROLLING EVENT ROWS LIST (data-lenis-prevent isolates inner wheel scroll) */}
+        <div
+          data-lenis-prevent
+          className="max-h-[68vh] overflow-y-auto overscroll-contain scroll-smooth"
+        >
           {sortedEvents.length === 0 ? (
-            <div className="p-12 text-center text-[#b4c6dc] text-sm font-sans space-y-2.5">
+            <div className="py-12 text-left text-[#b4c6dc] text-sm font-sans space-y-2.5">
               <p>No conjunction events match the selected filter criteria.</p>
               <button
                 onClick={() => {
@@ -367,7 +354,7 @@ export const AlertsCentre: React.FC<AlertsCentreProps> = ({
               </button>
             </div>
           ) : (
-            sortedEvents.map((event) => {
+            sortedEvents.map((event, idx) => {
               const isUrgent = event.miss_distance_km < PHYSICAL_SEVERITY_THRESHOLDS.URGENT_KM;
               const isCaution =
                 !isUrgent && event.miss_distance_km <= PHYSICAL_SEVERITY_THRESHOLDS.CAUTION_KM;
@@ -376,166 +363,143 @@ export const AlertsCentre: React.FC<AlertsCentreProps> = ({
                 selectedConjunction?.conjunction_id === event.conjunction_id ||
                 highlightedEventId === event.conjunction_id;
 
-              let leftEdgeClass = 'border-l-[3px] border-l-sky-400/50';
+              let leftEdgeClass = 'border-l-2 border-l-sky-400/45';
               if (isUrgent) {
-                leftEdgeClass =
-                  'border-l-[3px] border-l-rose-500 shadow-[inset_4px_0_16px_-6px_rgba(244,63,94,0.45)]';
+                leftEdgeClass = 'border-l-2 border-l-rose-500';
               } else if (isCaution) {
-                leftEdgeClass =
-                  'border-l-[3px] border-l-amber-400 shadow-[inset_4px_0_16px_-6px_rgba(245,158,11,0.38)]';
+                leftEdgeClass = 'border-l-2 border-l-amber-400';
               }
 
               const formattedUtc = formatUTC(event.tca).substring(0, 16) + ' UTC';
               const timeRemaining = formatTimeRemaining(event.tca);
 
               return (
-                <div
-                  key={event.conjunction_id}
-                  ref={(el) => {
-                    rowRefs.current[event.conjunction_id] = el;
-                  }}
-                  className={`px-5 py-4 sm:px-6 sm:py-5 transition-all duration-200 ${leftEdgeClass} ${
-                    isDismissed ? 'opacity-60 bg-white/[0.005]' : 'bg-white/[0.015]'
-                  } ${
-                    isSelectedRow
-                      ? 'bg-cyan-500/[0.09] shadow-[inset_0_0_24px_rgba(34,211,238,0.16)]'
-                      : 'hover:bg-white/[0.045] hover:shadow-[inset_0_0_24px_rgba(34,211,238,0.08)]'
-                  }`}
-                >
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div className="flex items-start space-x-4 flex-1 min-w-0">
-                      <div
-                        className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 border mt-0.5 ${
-                          isUrgent
-                            ? 'bg-rose-500/15 border-rose-400/50 text-rose-300 shadow-glow-red'
-                            : isCaution
-                            ? 'bg-amber-500/15 border-amber-400/50 text-amber-300 shadow-glow-amber'
-                            : 'bg-cyan-500/10 border-cyan-400/30 text-cyan-300 shadow-glow-cyan'
-                        }`}
-                      >
-                        {isUrgent ? (
-                          <ShieldAlert className="w-4 h-4" />
-                        ) : isCaution ? (
-                          <AlertTriangle className="w-4 h-4" />
-                        ) : (
-                          <Eye className="w-4 h-4" />
-                        )}
-                      </div>
-
-                      <div className="space-y-2 flex-1 min-w-0">
-                        {/* Line 1: Primary vs Secondary + ID + Criticality Chip */}
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-display font-semibold text-white text-base tracking-[-0.01em]">
-                            {event.primary_object.name}
-                          </span>
-                          <span className="text-xs text-[#94adc9] font-sans">vs.</span>
-                          <span className="text-sm font-sans font-medium text-slate-200">
-                            {event.secondary_object.name}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-full text-[11px] font-data font-medium bg-white/[0.07] text-[#b4c6dc] border border-white/10">
-                            {event.conjunction_id}
-                          </span>
-                          {getCriticalityChip(event.primary_object.norad_id)}
+                <React.Fragment key={event.conjunction_id}>
+                  {idx > 0 && <div className="divider-h-subtle" aria-hidden="true" />}
+                  <div
+                    data-alert-row
+                    ref={(el) => {
+                      rowRefs.current[event.conjunction_id] = el;
+                    }}
+                    className={`pl-4 pr-2 py-5 transition-all duration-200 ${leftEdgeClass} ${
+                      isDismissed ? 'opacity-60' : ''
+                    } ${
+                      isSelectedRow
+                        ? 'row-selected-fade'
+                        : 'row-hover-fade'
+                    }`}
+                  >
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                      <div className="flex items-start space-x-3.5 flex-1 min-w-0">
+                        <div className="shrink-0 mt-0.5">
+                          {isUrgent ? (
+                            <ShieldAlert className="w-5 h-5 text-rose-400" strokeWidth={1.5} />
+                          ) : isCaution ? (
+                            <AlertTriangle className="w-5 h-5 text-amber-400" strokeWidth={1.5} />
+                          ) : (
+                            <Eye className="w-5 h-5 text-cyan-300" strokeWidth={1.5} />
+                          )}
                         </div>
 
-                        {/* Line 2: Separation, Relative Speed, TCA with Live Countdown */}
-                        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs sm:text-[13px] font-sans text-[#b4c6dc]">
-                          <div>
-                            Separation:{' '}
-                            <strong
-                              className={`font-data font-semibold ${
-                                isUrgent ? 'text-rose-300 text-glow-red' : 'text-cyan-300'
-                              }`}
-                            >
-                              {formatDistance(event.miss_distance_km)}
-                            </strong>
+                        <div className="space-y-2 flex-1 min-w-0">
+                          {/* Line 1: Primary vs Secondary + ID + Criticality Chip */}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-body font-semibold text-white text-base tracking-[-0.01em]">
+                              {event.primary_object.name}
+                            </span>
+                            <span className="text-xs text-[#94adc9] font-sans">vs.</span>
+                            <span className="text-sm font-sans font-medium text-slate-200">
+                              {event.secondary_object.name}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-data font-medium bg-white/[0.06] text-[#b4c6dc]">
+                              {event.conjunction_id}
+                            </span>
+                            {getCriticalityChip(event.primary_object.norad_id)}
                           </div>
-                          <div>
-                            Relative speed:{' '}
-                            <strong className="font-data font-semibold text-white">
-                              {formatVelocity(event.relative_velocity_km_s)}
-                            </strong>
+
+                          {/* Line 2: Separation, Relative Speed, TCA with Live Countdown */}
+                          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs sm:text-[13px] font-sans text-[#b4c6dc]">
+                            <div>
+                              Separation:{' '}
+                              <strong
+                                className={`font-data font-semibold ${
+                                  isUrgent ? 'text-rose-300 text-glow-red' : 'text-cyan-300'
+                                }`}
+                              >
+                                {formatDistance(event.miss_distance_km)}
+                              </strong>
+                            </div>
+                            <div>
+                              Relative speed:{' '}
+                              <strong className="font-data font-semibold text-white">
+                                {formatVelocity(event.relative_velocity_km_s)}
+                              </strong>
+                            </div>
+                            <div className="flex items-center space-x-1.5">
+                              <Clock className="w-3.5 h-3.5 text-[#94adc9]" strokeWidth={1.6} />
+                              <span>
+                                TCA: <span className="font-data text-slate-100">{formattedUtc}</span>{' '}
+                                <span className="font-data text-amber-300 font-semibold">
+                                  ({timeRemaining})
+                                </span>
+                              </span>
+                            </div>
                           </div>
-                          <div className="flex items-center space-x-1.5">
-                            <Clock className="w-3.5 h-3.5 text-[#94adc9]" />
+
+                          {/* Line 3: Calm muted secondary description & altitude */}
+                          <div className="text-xs text-[#94adc9] font-sans leading-relaxed">
+                            {event.secondary_object.origin_debris_event ||
+                              'Catalogued orbital fragmentation debris'}{' '}
+                            •{' '}
                             <span>
-                              TCA: <span className="font-data text-slate-100">{formattedUtc}</span>{' '}
-                              <span className="font-data text-amber-300 font-semibold">
-                                ({timeRemaining})
+                              Altitude:{' '}
+                              <span className="font-data text-[#b4c6dc]">
+                                {event.altitude_at_tca_km} km
                               </span>
                             </span>
                           </div>
                         </div>
+                      </div>
 
-                        {/* Line 3: Calm muted secondary description & altitude */}
-                        <div className="text-xs text-[#94adc9] font-sans leading-relaxed">
-                          {event.secondary_object.origin_debris_event ||
-                            'Catalogued orbital fragmentation debris'}{' '}
-                          •{' '}
-                          <span>
-                            Altitude:{' '}
-                            <span className="font-data text-[#b4c6dc]">
-                              {event.altitude_at_tca_km} km
-                            </span>
-                          </span>
-                        </div>
+                      {/* Right: Status Dropdown + Inspect Dossier Button */}
+                      <div className="flex items-center space-x-3 self-start lg:self-center shrink-0 pt-1 lg:pt-0">
+                        <StatusDropdown
+                          status={event.investigation_status}
+                          onChange={(newStatus) =>
+                            handleStatusChange(event.conjunction_id, newStatus)
+                          }
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            openDossier(event);
+                            onSelectConjunction(event);
+                          }}
+                          className="glass-fade-pill inline-flex items-center space-x-1.5 px-3.5 py-2 text-xs font-sans font-medium text-slate-100 hover:text-cyan-200 transition-colors duration-200"
+                        >
+                          <Eye className="w-3.5 h-3.5 text-cyan-400" strokeWidth={1.6} />
+                          <span>Inspect Dossier</span>
+                        </button>
                       </div>
                     </div>
-
-                    {/* Right: Status Dropdown + Inspect Dossier Button */}
-                    <div className="flex items-center space-x-3 self-end lg:self-center shrink-0 pt-1 lg:pt-0">
-                      <StatusDropdown
-                        status={event.investigation_status}
-                        onChange={(newStatus) =>
-                          handleStatusChange(event.conjunction_id, newStatus)
-                        }
-                      />
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveDossierEvent(event);
-                          onSelectConjunction(event);
-                        }}
-                        className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-2xl bg-white/[0.06] border border-white/15 hover:border-cyan-400/50 hover:bg-cyan-500/10 hover:shadow-glow-cyan text-xs font-sans font-medium text-slate-100 hover:text-white transition-all duration-200"
-                      >
-                        <Eye className="w-3.5 h-3.5 text-cyan-400" />
-                        <span>Inspect Dossier</span>
-                      </button>
-                    </div>
                   </div>
-                </div>
+                </React.Fragment>
               );
             })
           )}
         </div>
-      </GlassCard>
+      </div>
 
-      {/* Compact Footer Disclaimer */}
-      <GlassCard
-        variant="chip"
-        className="p-3.5 flex items-start sm:items-center space-x-2.5 text-xs text-[#b4c6dc]"
-      >
-        <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5 sm:mt-0" />
+      <div className="divider-h" aria-hidden="true" />
+
+      {/* Compact Footer Disclaimer (Borderless) */}
+      <div className="py-1 flex items-start sm:items-center space-x-2.5 text-xs text-[#b4c6dc]">
+        <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5 sm:mt-0" strokeWidth={1.6} />
         <p className="leading-relaxed">
           <strong className="text-slate-100 font-semibold">ASTRAVIGIL Scientific Disclaimer:</strong> Conjunction screening reflects coarse mean orbital elements. Alerts do not constitute certified probability calculations or guaranteed collision trajectories.
         </p>
-      </GlassCard>
-
-      {/* Right-Side Glass Dossier Drawer */}
-      <ConjunctionDossierDrawer
-        conjunction={activeDossierEvent}
-        isOpen={Boolean(activeDossierEvent)}
-        onClose={() => setActiveDossierEvent(null)}
-        onNavigateToRisk={(event) => {
-          setActiveDossierEvent(null);
-          onNavigateToRisk?.(event);
-        }}
-        onNavigateToContinuity={(event) => {
-          setActiveDossierEvent(null);
-          onNavigateToContinuity?.(event);
-        }}
-      />
+      </div>
     </div>
   );
 };

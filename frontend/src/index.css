@@ -1,9 +1,11 @@
+@import './styles/tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /* ==========================================================================
-   ASTRAVIGIL Design Tokens & Global Visual System
+   ASTRAVIGIL Global Visual System (Tokens imported from ./styles/tokens.css)
    ========================================================================== */
 
 @property --border-angle {
@@ -12,52 +14,99 @@
   inherits: false;
 }
 
-:root {
-  --bg-space: #030712;
-  --glass-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
-  --glass-bg-elevated: linear-gradient(135deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.03));
-  --glass-border: rgba(255, 255, 255, 0.10);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --glass-drop-shadow: 0 16px 40px -12px rgba(2, 6, 23, 0.78);
-  --glass-blur: 20px;
-
-  /* Semantic glow colors */
-  --glow-cyan-soft: 0 0 24px -6px rgba(34, 211, 238, 0.40);
-  --glow-cyan-strong: 0 0 34px -4px rgba(34, 211, 238, 0.62);
-  --glow-red-soft: 0 0 24px -6px rgba(244, 63, 94, 0.40);
-  --glow-red-strong: 0 0 34px -4px rgba(244, 63, 94, 0.64);
-  --glow-amber-soft: 0 0 24px -6px rgba(245, 158, 11, 0.40);
-  --glow-amber-strong: 0 0 34px -4px rgba(245, 158, 11, 0.62);
-  --glow-violet-soft: 0 0 24px -6px rgba(139, 92, 246, 0.40);
-  --glow-violet-strong: 0 0 34px -4px rgba(139, 92, 246, 0.62);
-  --glow-green-soft: 0 0 24px -6px rgba(16, 185, 129, 0.40);
-  --glow-green-strong: 0 0 34px -4px rgba(16, 185, 129, 0.62);
-
-  /* Label muted blue-grey (WCAG AA on dark glass) */
-  --text-label-muted: #94adc9;
-  --text-secondary: #b8c9df;
+/* Single CSS variable scrubbed by ScrollTrigger for continuous section background transitions */
+@property --bg-tint {
+  syntax: '<color>';
+  initial-value: #081936;
+  inherits: true;
 }
 
-@media (max-width: 1024px) {
-  :root {
-    --glass-blur: 12px;
-  }
+:root {
+  --font-heading: 'Michroma', sans-serif;
+  --font-body: 'Exo 2', sans-serif;
 }
 
 @layer base {
   html {
     color-scheme: dark;
+    --bg-tint: #081936;
+  }
+
+  body,
+  section,
+  main,
+  article,
+  div,
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  li,
+  span,
+  label {
+    text-align: left;
+  }
+
+  body,
+  p,
+  li,
+  a,
+  input,
+  textarea,
+  select,
+  button,
+  label,
+  span,
+  td,
+  th {
+    font-family: var(--font-body);
   }
 
   body {
-    @apply bg-[#030712] text-slate-100 antialiased font-sans overflow-x-hidden;
+    background-color: var(--color-navy-void);
+    background-image:
+      radial-gradient(ellipse 92% 68% at 50% 18%, var(--bg-tint) 0%, transparent 74%),
+      linear-gradient(180deg, #040714 0%, var(--bg-tint) 52%, #040714 100%);
+    background-attachment: fixed;
+    color: var(--text-primary);
+    font-weight: 400;
+    @apply antialiased overflow-x-clip;
     font-size: 14px;
     line-height: 1.55;
   }
 
-  h1, h2, h3, h4 {
-    @apply font-display;
-    letter-spacing: -0.02em;
+  input,
+  textarea,
+  select,
+  button {
+    font-family: var(--font-body);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    font-weight: 400;
+    letter-spacing: 0.16em;
+    overflow-wrap: anywhere;
+  }
+
+  /* Keep spans inside headings and nav logo in Michroma (not overridden by global span rule) */
+  h1 span,
+  h2 span,
+  h3 span,
+  h4 span,
+  .display,
+  .display span,
+  .type-page-title,
+  .type-page-title span,
+  .type-card-title,
+  .type-card-title span,
+  .nav-logo {
+    font-family: var(--font-heading);
+    overflow-wrap: anywhere;
   }
 
   /* Accessible keyboard focus ring with cyan glow */
@@ -66,237 +115,485 @@
   input:focus-visible,
   select:focus-visible,
   [tabindex]:focus-visible {
-    outline: 2px solid #22d3ee;
+    outline: 2px solid var(--color-live-cyan);
     outline-offset: 2px;
     box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.22), 0 0 18px rgba(34, 211, 238, 0.45);
   }
 }
 
 /* ==========================================================================
-   Typography Scale Utilities
+   Foundation Typography Classes & Scale Utilities
    ========================================================================== */
 
 @layer components {
+  /* Requested Foundation Typography Classes */
+  .eyebrow {
+    font-family: var(--font-body);
+    font-size: var(--type-eyebrow-size); /* 11px */
+    font-weight: 400;
+    letter-spacing: var(--type-eyebrow-tracking); /* 0.3em */
+    line-height: 1.4;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .display {
+    font-family: var(--font-heading);
+    font-size: var(--type-display-size); /* mobile-safe clamp for wide Michroma */
+    font-weight: 400;
+    line-height: var(--type-display-leading);
+    letter-spacing: var(--type-display-tracking); /* 0.18em */
+    text-transform: uppercase;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .body-sm {
+    font-family: var(--font-body);
+    font-size: var(--type-body-sm-size); /* 15px */
+    font-weight: 300;
+    line-height: var(--type-body-sm-leading);
+    color: var(--text-body-muted); /* 60% opacity */
+    max-width: 38ch;
+  }
+
+  /* Outlined Nav Action Button that fills smoothly on hover (transform + opacity only) */
+  .btn-nav-outline {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1.125rem;
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--text-primary);
+    border: 1px solid rgba(248, 250, 252, 0.38);
+    border-radius: var(--radius-sharp);
+    background: transparent;
+    transition: color 280ms var(--ease-out-expo), border-color 280ms var(--ease-out-expo);
+  }
+
+  .btn-nav-outline::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--text-primary);
+    transform: scaleY(0);
+    transform-origin: bottom center;
+    transition: transform 320ms var(--ease-out-expo);
+    will-change: transform;
+  }
+
+  .btn-nav-outline:hover {
+    color: var(--color-navy-void);
+    border-color: var(--text-primary);
+  }
+
+  .btn-nav-outline:hover::before {
+    transform: scaleY(1);
+  }
+
   .type-page-title {
-    @apply font-display font-semibold text-white;
-    font-size: clamp(1.75rem, 2.2vw, 2.25rem); /* 28px mobile -> 32-36px desktop */
-    line-height: 1.15;
-    letter-spacing: -0.02em;
+    font-family: var(--font-heading);
+    @apply font-normal text-white uppercase;
+    font-size: clamp(1.05rem, 2.2vw, 1.85rem);
+    line-height: 1.25;
+    letter-spacing: 0.16em;
+    overflow-wrap: anywhere;
   }
 
   .type-card-title {
-    @apply font-display font-semibold text-white;
-    font-size: 1.125rem; /* 18px */
-    line-height: 1.3;
-    letter-spacing: -0.015em;
+    font-family: var(--font-heading);
+    @apply font-normal text-white uppercase;
+    font-size: clamp(0.85rem, 1.35vw, 1.05rem);
+    line-height: 1.35;
+    letter-spacing: 0.15em;
+    overflow-wrap: anywhere;
   }
 
   .type-body {
-    @apply font-sans font-normal text-slate-200;
+    font-family: var(--font-body);
+    @apply font-normal text-slate-200;
     font-size: 0.9375rem; /* 15px */
     line-height: 1.6;
   }
 
   .type-label {
-    @apply font-sans font-semibold uppercase;
+    font-family: var(--font-body);
+    @apply font-semibold uppercase;
     font-size: 0.72rem; /* ~11.5px */
     letter-spacing: 0.08em;
     color: var(--text-label-muted);
   }
 
   .type-kpi {
-    @apply font-mono font-semibold;
-    font-size: clamp(2.125rem, 2.5vw, 2.625rem); /* 34px -> 42px */
+    font-family: var(--font-body);
+    @apply font-semibold;
+    font-size: var(--type-kpi-size);
     line-height: 1.05;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
   }
 
   .font-data {
-    @apply font-mono;
+    font-family: var(--font-body);
     font-variant-numeric: tabular-nums;
   }
 
   /* ========================================================================
-     Real Glassmorphism Surface System
+     Line-Partitioned Space Layout Utilities: Fading Hairlines & Feathered Glass
      ======================================================================== */
-  .glass-surface {
-    background: var(--glass-bg);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
-    backdrop-filter: blur(var(--glass-blur)) saturate(150%);
-    border: 1px solid var(--glass-border);
-    border-radius: 24px;
-    box-shadow:
-      var(--glass-highlight),
-      var(--glass-drop-shadow),
-      0 0 24px -10px rgba(34, 211, 238, 0.24);
-    transition:
-      transform 200ms ease-out,
-      box-shadow 200ms ease-out,
-      border-color 200ms ease-out,
-      background 200ms ease-out;
+  .divider-h {
+    height: 1px;
+    width: 100%;
+    flex-shrink: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(120, 220, 255, 0.18) 20%,
+      rgba(120, 220, 255, 0.18) 80%,
+      transparent 100%
+    );
+    pointer-events: none;
   }
 
-  .glass-surface-chip {
-    background: var(--glass-bg);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
-    backdrop-filter: blur(var(--glass-blur)) saturate(150%);
-    border: 1px solid var(--glass-border);
-    border-radius: 16px;
-    box-shadow:
-      var(--glass-highlight),
-      0 10px 28px -10px rgba(2, 6, 23, 0.72),
-      0 0 20px -10px rgba(34, 211, 238, 0.20);
-    transition:
-      transform 200ms ease-out,
-      box-shadow 200ms ease-out,
-      border-color 200ms ease-out;
+  .divider-h-subtle {
+    height: 1px;
+    width: 100%;
+    flex-shrink: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(120, 220, 255, 0.11) 18%,
+      rgba(120, 220, 255, 0.11) 82%,
+      transparent 100%
+    );
+    pointer-events: none;
   }
 
-  .glass-surface-pill {
-    background: var(--glass-bg);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
-    backdrop-filter: blur(var(--glass-blur)) saturate(150%);
-    border: 1px solid var(--glass-border);
+  .divider-v {
+    width: 1px;
+    align-self: stretch;
+    flex-shrink: 0;
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      rgba(120, 220, 255, 0.18) 18%,
+      rgba(120, 220, 255, 0.18) 82%,
+      transparent 100%
+    );
+    pointer-events: none;
+  }
+
+  /* Responsive column dividers: horizontal hairline on mobile -> vertical hairline on desktop */
+  .divider-col-lg,
+  .divider-col-960,
+  .divider-col-900,
+  .divider-col-md {
+    height: 1px;
+    width: 100%;
+    flex-shrink: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(120, 220, 255, 0.18) 20%,
+      rgba(120, 220, 255, 0.18) 80%,
+      transparent 100%
+    );
+    pointer-events: none;
+  }
+
+  @media (min-width: 768px) {
+    .divider-col-md {
+      width: 1px;
+      height: auto;
+      align-self: stretch;
+      background: linear-gradient(
+        180deg,
+        transparent 0%,
+        rgba(120, 220, 255, 0.18) 18%,
+        rgba(120, 220, 255, 0.18) 82%,
+        transparent 100%
+      );
+    }
+  }
+
+  @media (min-width: 900px) {
+    .divider-col-900 {
+      width: 1px;
+      height: auto;
+      align-self: stretch;
+      background: linear-gradient(
+        180deg,
+        transparent 0%,
+        rgba(120, 220, 255, 0.18) 18%,
+        rgba(120, 220, 255, 0.18) 82%,
+        transparent 100%
+      );
+    }
+  }
+
+  @media (min-width: 960px) {
+    .divider-col-960 {
+      width: 1px;
+      height: auto;
+      align-self: stretch;
+      background: linear-gradient(
+        180deg,
+        transparent 0%,
+        rgba(120, 220, 255, 0.18) 18%,
+        rgba(120, 220, 255, 0.18) 82%,
+        transparent 100%
+      );
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .divider-col-lg {
+      width: 1px;
+      height: auto;
+      align-self: stretch;
+      background: linear-gradient(
+        180deg,
+        transparent 0%,
+        rgba(120, 220, 255, 0.18) 18%,
+        rgba(120, 220, 255, 0.18) 82%,
+        transparent 100%
+      );
+    }
+  }
+
+  /* Feathered frosted glass backdrop with NO hard rectangle edges (mask lives on ::before so text stays sharp) */
+  .glass-fade {
+    position: relative;
+    isolation: isolate;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .glass-fade::before {
+    content: '';
+    position: absolute;
+    inset: -12px -8px;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(10, 14, 40, 0.45) 0%,
+      rgba(10, 14, 40, 0.25) 55%,
+      transparent 100%
+    );
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    -webkit-mask-image: radial-gradient(ellipse at center, black 60%, transparent 100%);
+    mask-image: radial-gradient(ellipse at center, black 60%, transparent 100%);
+  }
+
+  @media (min-width: 640px) {
+    .glass-fade::before {
+      inset: -18px -14px;
+    }
+  }
+
+  /* Deeper soft radial dark vignette behind Overview text columns when zoomed globe passes behind */
+  .glass-fade-vignette::before {
+    inset: -26px -22px;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(4, 7, 22, 0.72) 0%,
+      rgba(6, 10, 30, 0.44) 52%,
+      transparent 100%
+    );
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    -webkit-mask-image: radial-gradient(ellipse at center, black 54%, transparent 100%);
+    mask-image: radial-gradient(ellipse at center, black 54%, transparent 100%);
+  }
+
+  /* Borderless pill container with feathered frosted backdrop */
+  .glass-fade-pill {
+    position: relative;
+    isolation: isolate;
+    border: none;
     border-radius: 9999px;
-    box-shadow:
-      var(--glass-highlight),
-      0 12px 32px -10px rgba(2, 6, 23, 0.78),
-      0 0 22px -10px rgba(34, 211, 238, 0.22);
-    transition:
-      box-shadow 200ms ease-out,
-      border-color 200ms ease-out;
+    background: transparent;
+    box-shadow: none;
   }
 
-  .glass-interactive:hover {
-    transform: translateY(-2px);
-    border-color: rgba(34, 211, 238, 0.28);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.20),
-      0 22px 44px -12px rgba(2, 6, 23, 0.85),
-      var(--glow-cyan-soft);
-  }
-
-  /* Semantic resting & hover glow variants */
-  .glass-glow-red {
-    box-shadow:
-      var(--glass-highlight),
-      var(--glass-drop-shadow),
-      0 0 24px -10px rgba(244, 63, 94, 0.30);
-  }
-  .glass-glow-red.glass-interactive:hover {
-    border-color: rgba(244, 63, 94, 0.38);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.20),
-      0 22px 44px -12px rgba(2, 6, 23, 0.85),
-      var(--glow-red-soft);
-  }
-
-  .glass-glow-amber {
-    box-shadow:
-      var(--glass-highlight),
-      var(--glass-drop-shadow),
-      0 0 24px -10px rgba(245, 158, 11, 0.26);
-  }
-  .glass-glow-amber.glass-interactive:hover {
-    border-color: rgba(245, 158, 11, 0.36);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.20),
-      0 22px 44px -12px rgba(2, 6, 23, 0.85),
-      var(--glow-amber-soft);
-  }
-
-  .glass-glow-violet {
-    box-shadow:
-      var(--glass-highlight),
-      var(--glass-drop-shadow),
-      0 0 24px -10px rgba(139, 92, 246, 0.30);
-  }
-  .glass-glow-violet.glass-interactive:hover {
-    border-color: rgba(139, 92, 246, 0.38);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.20),
-      0 22px 44px -12px rgba(2, 6, 23, 0.85),
-      var(--glow-violet-soft);
-  }
-
-  .glass-glow-green {
-    box-shadow:
-      var(--glass-highlight),
-      var(--glass-drop-shadow),
-      0 0 24px -10px rgba(16, 185, 129, 0.28);
-  }
-  .glass-glow-green.glass-interactive:hover {
-    border-color: rgba(16, 185, 129, 0.38);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.20),
-      0 22px 44px -12px rgba(2, 6, 23, 0.85),
-      var(--glow-green-soft);
-  }
-
-  /* Animated gradient border for selected cards / active pills (7s sweep) */
-  .glass-selected {
-    position: relative;
-    border-color: rgba(34, 211, 238, 0.38);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.20),
-      0 18px 42px -12px rgba(2, 6, 23, 0.84),
-      var(--glow-cyan-strong);
-  }
-
-  .glass-selected::before {
+  .glass-fade-pill::before {
     content: '';
     position: absolute;
-    inset: -1px;
-    border-radius: inherit;
-    padding: 1.5px;
-    background: conic-gradient(
-      from var(--border-angle),
-      rgba(34, 211, 238, 0.78),
-      rgba(56, 189, 248, 0.20),
-      rgba(139, 92, 246, 0.55),
-      rgba(20, 184, 166, 0.22),
-      rgba(34, 211, 238, 0.78)
-    );
-    -webkit-mask:
-      linear-gradient(#fff 0 0) content-box,
-      linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
+    inset: -4px -8px;
+    z-index: -1;
+    border-radius: 9999px;
     pointer-events: none;
-    animation: border-sweep 7s linear infinite;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(10, 14, 40, 0.56) 0%,
+      rgba(10, 14, 40, 0.30) 60%,
+      transparent 100%
+    );
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    -webkit-mask-image: radial-gradient(ellipse at center, black 62%, transparent 100%);
+    mask-image: radial-gradient(ellipse at center, black 62%, transparent 100%);
   }
 
+  /* Soft floating popover/tooltip surface (readable without hard boxed borders) */
+  .glass-fade-popover {
+    border: none;
+    border-radius: 12px;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(8, 13, 34, 0.94) 0%,
+      rgba(8, 13, 34, 0.82) 72%,
+      rgba(8, 13, 34, 0.58) 100%
+    );
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    box-shadow: none;
+  }
+
+  /* Vertical edge fade mask for 3D telemetry viewport */
+  .viewport-fade-y {
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      black 15%,
+      black 85%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      black 15%,
+      black 85%,
+      transparent 100%
+    );
+  }
+
+  /* Catalogue & alert row selected / hover gradient fades (no boxes) */
+  .row-selected-fade {
+    border-left: 2px solid #22d3ee;
+    background: linear-gradient(
+      90deg,
+      rgba(34, 211, 238, 0.14) 0%,
+      rgba(34, 211, 238, 0.05) 52%,
+      transparent 100%
+    );
+  }
+
+  .row-hover-fade {
+    transition: background 200ms ease-out, color 200ms ease-out;
+  }
+
+  .row-hover-fade:hover {
+    background: linear-gradient(
+      90deg,
+      rgba(120, 220, 255, 0.07) 0%,
+      rgba(120, 220, 255, 0.02) 55%,
+      transparent 100%
+    );
+  }
+
+  /* Secondary inline action link-button (keeps "Explore Continuity" as the sole solid CTA) */
+  .btn-action-line {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.5rem;
+    padding: 0.625rem 0;
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #67e8f9;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(34, 211, 238, 0.35);
+    transition: color 200ms ease-out, border-color 200ms ease-out, transform 200ms ease-out;
+  }
+
+  .btn-action-line:hover {
+    color: #ffffff;
+    border-bottom-color: rgba(34, 211, 238, 0.85);
+  }
+
+  /* Legacy glass-surface aliases mapped cleanly to borderless feathered glass */
+  .glass-surface {
+    position: relative;
+    isolation: isolate;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .glass-surface::before {
+    content: '';
+    position: absolute;
+    inset: -12px -8px;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(10, 14, 40, 0.45) 0%,
+      rgba(10, 14, 40, 0.25) 55%,
+      transparent 100%
+    );
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    -webkit-mask-image: radial-gradient(ellipse at center, black 60%, transparent 100%);
+    mask-image: radial-gradient(ellipse at center, black 60%, transparent 100%);
+  }
+
+  .glass-surface-chip,
+  .glass-surface-pill {
+    position: relative;
+    isolation: isolate;
+    border: none;
+    border-radius: 9999px;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .glass-surface-chip::before,
+  .glass-surface-pill::before {
+    content: '';
+    position: absolute;
+    inset: -4px -8px;
+    z-index: -1;
+    border-radius: 9999px;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(10, 14, 40, 0.54) 0%,
+      rgba(10, 14, 40, 0.28) 60%,
+      transparent 100%
+    );
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    -webkit-mask-image: radial-gradient(ellipse at center, black 62%, transparent 100%);
+    mask-image: radial-gradient(ellipse at center, black 62%, transparent 100%);
+  }
+
+  .glass-interactive,
+  .glass-glow-red,
+  .glass-glow-amber,
+  .glass-glow-violet,
+  .glass-glow-green,
+  .glass-selected,
   .glass-selected-violet {
-    position: relative;
-    border-color: rgba(139, 92, 246, 0.45);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.20),
-      0 18px 42px -12px rgba(2, 6, 23, 0.84),
-      var(--glow-violet-strong);
-  }
-
-  .glass-selected-violet::before {
-    content: '';
-    position: absolute;
-    inset: -1px;
-    border-radius: inherit;
-    padding: 1.5px;
-    background: conic-gradient(
-      from var(--border-angle),
-      rgba(139, 92, 246, 0.82),
-      rgba(34, 211, 238, 0.28),
-      rgba(167, 139, 250, 0.60),
-      rgba(34, 211, 238, 0.22),
-      rgba(139, 92, 246, 0.82)
-    );
-    -webkit-mask:
-      linear-gradient(#fff 0 0) content-box,
-      linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
-    animation: border-sweep 7s linear infinite;
+    box-shadow: none;
+    border-color: transparent;
   }
 
   /* Primary Button with Cyan Glow + Light Sweep on Hover */
@@ -475,16 +772,10 @@
 
 @keyframes critical-glow-pulse {
   0%, 100% {
-    box-shadow:
-      var(--glass-highlight),
-      var(--glass-drop-shadow),
-      0 0 18px -6px rgba(244, 63, 94, 0.34);
+    opacity: 0.88;
   }
   50% {
-    box-shadow:
-      var(--glass-highlight),
-      var(--glass-drop-shadow),
-      0 0 32px -2px rgba(244, 63, 94, 0.62);
+    opacity: 1;
   }
 }
 
@@ -551,6 +842,9 @@
   .glass-interactive:hover,
   .btn-primary-glow:hover {
     transform: none !important;
+  }
+  .btn-nav-outline::before {
+    transition: none !important;
   }
 }
 

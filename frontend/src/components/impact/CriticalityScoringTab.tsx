@@ -45,7 +45,7 @@ export const CriticalityScoringTab: React.FC<CriticalityScoringTabProps> = ({ cr
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <div>
         <h3 className="type-card-title text-white">Explainable Criticality Assessment</h3>
         <p className="text-sm text-[#b4c6dc] mt-1">
@@ -53,12 +53,25 @@ export const CriticalityScoringTab: React.FC<CriticalityScoringTabProps> = ({ cr
         </p>
       </div>
 
-      {/* 2x2 Factor Cards Grid — Single Cohesive Cyan-to-Teal Bar Color Family */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {factors.map((factor) => (
+      <div className="divider-h" aria-hidden="true" />
+
+      {/* 2x2 Hairline-Partitioned Factor Grid (No Outer Boxes) */}
+      <div className="relative grid grid-cols-1 md:grid-cols-2 auto-rows-fr">
+        <div
+          className="hidden md:block divider-v pointer-events-none absolute top-0 bottom-0 left-1/2"
+          aria-hidden="true"
+        />
+        <div
+          className="hidden md:block divider-h pointer-events-none absolute left-0 right-0 top-1/2"
+          aria-hidden="true"
+        />
+
+        {factors.map((factor, idx) => (
           <div
             key={factor.id}
-            className="p-5 rounded-2xl bg-white/[0.03] border border-white/[0.08] hover:border-cyan-400/30 transition-all duration-200 space-y-3"
+            className={`py-5 space-y-3 ${
+              idx % 2 === 0 ? 'md:pr-7' : 'md:pl-7'
+            } ${idx > 0 ? 'border-t border-cyan-300/10 md:border-t-0' : ''}`}
           >
             <div className="flex justify-between items-baseline gap-2">
               <span className="text-sm font-sans font-semibold text-slate-100">
@@ -81,15 +94,19 @@ export const CriticalityScoringTab: React.FC<CriticalityScoringTabProps> = ({ cr
         ))}
       </div>
 
-      {/* Deterministic Decision Rationale Box */}
-      <div className="bg-white/[0.03] rounded-2xl p-5 border border-white/[0.08] space-y-3.5">
+      <div className="divider-h" aria-hidden="true" />
+
+      {/* Deterministic Decision Rationale (No Box) */}
+      <div className="space-y-4">
         <h4 className="type-label text-cyan-300">Deterministic Decision Rationale</h4>
         <p className="type-body text-slate-200">{criticality.rationale}</p>
 
-        <div className="space-y-2.5 pt-2 border-t border-white/[0.08]">
+        <div className="divider-h-subtle" aria-hidden="true" />
+
+        <div className="space-y-2.5 pt-1">
           {criticality.scoring_factors.map((factor, idx) => (
             <div key={idx} className="flex items-start space-x-2.5 text-sm text-slate-200">
-              <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" strokeWidth={1.6} />
               <span className="leading-relaxed">{factor}</span>
             </div>
           ))}

@@ -10,31 +10,31 @@ interface StatusDropdownProps {
 
 const STATUS_CONFIG: Record<
   InvestigationStatus,
-  { label: string; dotColor: string; textColor: string; pillGlow: string }
+  { label: string; dotColor: string; textColor: string; pillTint: string }
 > = {
   UNREVIEWED: {
     label: 'Unreviewed',
     dotColor: 'bg-slate-300',
     textColor: 'text-slate-200',
-    pillGlow: 'border-white/15 hover:border-cyan-400/40',
+    pillTint: '',
   },
   UNDER_EVALUATION: {
     label: 'Under Evaluation',
     dotColor: 'bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.8)]',
     textColor: 'text-amber-200',
-    pillGlow: 'border-amber-400/40 bg-amber-500/10 shadow-glow-amber',
+    pillTint: 'bg-amber-500/10',
   },
   MONITORING: {
     label: 'Monitoring',
     dotColor: 'bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.8)]',
     textColor: 'text-cyan-200',
-    pillGlow: 'border-cyan-400/40 bg-cyan-500/10 shadow-glow-cyan',
+    pillTint: 'bg-cyan-500/10',
   },
   DISMISSED: {
     label: 'Dismissed',
     dotColor: 'bg-slate-500',
     textColor: 'text-[#94adc9]',
-    pillGlow: 'border-white/10',
+    pillTint: '',
   },
 };
 
@@ -86,7 +86,7 @@ export const StatusDropdown: React.FC<StatusDropdownProps> = ({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={`Current status: ${current.label}. Click to change status.`}
-        className={`flex items-center space-x-2 px-3.5 py-2 rounded-2xl bg-white/[0.05] border text-xs font-sans font-medium transition-all duration-200 ${current.pillGlow}`}
+        className={`glass-fade-pill flex items-center space-x-2 px-3.5 py-2 text-xs font-sans font-medium transition-all duration-200 ${current.pillTint}`}
       >
         <span className={`w-2 h-2 rounded-full ${current.dotColor} shrink-0`} />
         <span className={current.textColor}>{current.label}</span>
@@ -100,7 +100,7 @@ export const StatusDropdown: React.FC<StatusDropdownProps> = ({
       {isOpen && (
         <div
           role="listbox"
-          className="glass-surface-chip absolute right-0 mt-2 w-48 z-50 py-1.5 bg-[#081022]/95"
+          className="glass-fade-popover absolute right-0 mt-2 w-48 z-50 py-1.5"
         >
           {statuses.map((s) => {
             const item = STATUS_CONFIG[s];
@@ -116,8 +116,8 @@ export const StatusDropdown: React.FC<StatusDropdownProps> = ({
                 }}
                 className={`w-full flex items-center justify-between px-3.5 py-2 text-xs font-sans transition-colors ${
                   isSelected
-                    ? 'bg-cyan-500/15 text-cyan-200 font-semibold'
-                    : 'text-slate-200 hover:bg-white/[0.06] hover:text-white'
+                    ? 'row-selected-fade text-cyan-200 font-semibold'
+                    : 'border-l-2 border-l-transparent text-slate-200 row-hover-fade hover:text-white'
                 }`}
               >
                 <div className="flex items-center space-x-2">

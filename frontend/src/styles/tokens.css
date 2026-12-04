@@ -1,0 +1,164 @@
+/* ==========================================================================
+   ASTRAVIGIL Design Tokens — Foundation Palette, Typography, Spacing & Depth
+   ========================================================================== */
+
+:root {
+  /* ------------------------------------------------------------------------
+     1. Core Color Palette
+     ------------------------------------------------------------------------ */
+
+  /* Deep space navy base */
+  --color-navy-void: #040714;
+  --color-navy-base: #070b1e;
+  --color-navy-surface: #0c122c;
+  --color-navy-elevated: #121a3d;
+
+  /* Purple-indigo mid tone */
+  --color-indigo-deep: #1a153a;
+  --color-indigo-mid: #281f54;
+  --color-indigo-bright: #4b3896;
+  --color-violet-glow: #7c5cff;
+
+  /* Dusk-pink / warm amber accent (final parallax horizon scene) */
+  --color-dusk-pink: #ec7fa9;
+  --color-dusk-rose: #d96495;
+  --color-dusk-peach: #f4a272;
+  --color-dusk-amber: #f5b35c;
+
+  /* Cyan for live telemetry & operational data */
+  --color-live-cyan: #22d3ee;
+  --color-live-cyan-soft: #67e8f9;
+  --color-live-cyan-deep: #0891b2;
+
+  /* Coral & amber for orbital risk & caution states */
+  --color-risk-coral: #ff5c6c;
+  --color-risk-coral-deep: #e11d48;
+  --color-risk-amber: #f59e0b;
+  --color-risk-amber-soft: #fbbf24;
+
+  /* Nominal / verified status */
+  --color-nominal-green: #10b981;
+
+  /* Text hierarchy (WCAG-safe on deep space navy) */
+  --text-primary: #f8fafc;
+  --text-secondary: #c4d2e6;
+  --text-body-muted: rgba(248, 250, 252, 0.60);
+  --text-muted: #8fa3c4;
+  --text-label-muted: #8fa3c4;
+
+  /* Frame borders & metallic accents */
+  --border-subtle: rgba(165, 196, 240, 0.14);
+  --border-frame: rgba(165, 196, 240, 0.24);
+  --border-accent-cyan: rgba(34, 211, 238, 0.50);
+  --border-accent-indigo: rgba(124, 92, 255, 0.45);
+  --border-accent-coral: rgba(255, 92, 108, 0.50);
+  --border-accent-amber: rgba(245, 158, 11, 0.50);
+
+  /* Layered surface gradients */
+  --surface-frame-grad: linear-gradient(
+    155deg,
+    rgba(26, 21, 58, 0.78) 0%,
+    rgba(12, 18, 44, 0.88) 52%,
+    rgba(4, 7, 20, 0.94) 100%
+  );
+  --surface-dusk-grad: linear-gradient(
+    180deg,
+    rgba(26, 21, 58, 0.95) 0%,
+    rgba(75, 56, 150, 0.65) 38%,
+    rgba(236, 127, 169, 0.55) 74%,
+    rgba(245, 179, 92, 0.65) 100%
+  );
+
+  /* Legacy aliases kept for full backwards compatibility */
+  --bg-space: var(--color-navy-void);
+  --glass-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+  --glass-bg-elevated: linear-gradient(135deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.03));
+  --glass-border: rgba(255, 255, 255, 0.10);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --glass-drop-shadow: 0 16px 40px -12px rgba(2, 6, 23, 0.78);
+  --glass-blur: 20px;
+
+  /* ------------------------------------------------------------------------
+     2. Typography Families & Fluid Scale (Michroma + Exo 2)
+     ------------------------------------------------------------------------ */
+  --font-heading: 'Michroma', sans-serif;
+  --font-body: 'Exo 2', sans-serif;
+
+  --font-display: var(--font-heading);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-body);
+
+  --type-display-size: clamp(1.25rem, 3.8vw, 3.25rem);
+  --type-display-leading: 1.12;
+  --type-display-tracking: 0.18em;
+
+  --type-section-size: clamp(1.2rem, 3.2vw, 2.5rem);
+  --type-section-leading: 1.15;
+
+  --type-card-title-size: clamp(0.875rem, 1.4vw, 1.05rem);
+  --type-body-sm-size: 15px;
+  --type-body-sm-leading: 1.62;
+  --type-eyebrow-size: 11px;
+  --type-eyebrow-tracking: 0.3em;
+  --type-kpi-size: clamp(2rem, 2.5vw, 2.5rem);
+
+  /* ------------------------------------------------------------------------
+     3. Spacing & Geometry Tokens
+     ------------------------------------------------------------------------ */
+  --space-section-y: clamp(72px, 10vh, 136px);
+  --space-container-x: clamp(16px, 3vw, 40px);
+  --space-card-pad: 1.5rem;
+  --space-gutter: 1.5rem;
+
+  --radius-sharp: 2px;
+  --radius-frame: 12px;
+  --radius-glass: 24px;
+  --radius-chip: 16px;
+  --radius-pill: 9999px;
+  --chamfer-sm: 8px;
+  --chamfer-md: 14px;
+  --chamfer-lg: 20px;
+
+  /* ------------------------------------------------------------------------
+     4. Depth Shadows & Semantic Inner/Outer Glows
+     ------------------------------------------------------------------------ */
+  --shadow-depth-rest:
+    0 18px 44px -14px rgba(2, 4, 14, 0.85),
+    0 4px 14px -4px rgba(4, 7, 20, 0.65);
+  --shadow-depth-elevated:
+    0 28px 64px -16px rgba(2, 4, 14, 0.92),
+    0 8px 24px -6px rgba(40, 31, 84, 0.45);
+
+  --inner-glow-cyan: inset 0 1px 0 rgba(103, 232, 249, 0.24), inset 0 0 28px -12px rgba(34, 211, 238, 0.28);
+  --inner-glow-indigo: inset 0 1px 0 rgba(167, 139, 250, 0.24), inset 0 0 28px -12px rgba(124, 92, 255, 0.28);
+  --inner-glow-coral: inset 0 1px 0 rgba(255, 138, 150, 0.24), inset 0 0 28px -12px rgba(255, 92, 108, 0.30);
+  --inner-glow-amber: inset 0 1px 0 rgba(251, 191, 36, 0.24), inset 0 0 28px -12px rgba(245, 158, 11, 0.28);
+  --inner-glow-dusk: inset 0 1px 0 rgba(236, 127, 169, 0.28), inset 0 0 32px -12px rgba(245, 179, 92, 0.28);
+
+  --glow-cyan-soft: 0 0 24px -6px rgba(34, 211, 238, 0.40);
+  --glow-cyan-strong: 0 0 34px -4px rgba(34, 211, 238, 0.62);
+  --glow-red-soft: 0 0 24px -6px rgba(255, 92, 108, 0.42);
+  --glow-red-strong: 0 0 34px -4px rgba(255, 92, 108, 0.66);
+  --glow-amber-soft: 0 0 24px -6px rgba(245, 158, 11, 0.40);
+  --glow-amber-strong: 0 0 34px -4px rgba(245, 158, 11, 0.62);
+  --glow-violet-soft: 0 0 24px -6px rgba(124, 92, 255, 0.42);
+  --glow-violet-strong: 0 0 34px -4px rgba(124, 92, 255, 0.64);
+  --glow-green-soft: 0 0 24px -6px rgba(16, 185, 129, 0.40);
+  --glow-green-strong: 0 0 34px -4px rgba(16, 185, 129, 0.62);
+
+  /* ------------------------------------------------------------------------
+     5. Motion Tokens (transform & opacity only)
+     ------------------------------------------------------------------------ */
+  --dur-fast: 200ms;
+  --dur-base: 380ms;
+  --dur-reveal: 900ms;
+  --stagger-line: 80ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@media (max-width: 1024px) {
+  :root {
+    --glass-blur: 12px;
+  }
+}

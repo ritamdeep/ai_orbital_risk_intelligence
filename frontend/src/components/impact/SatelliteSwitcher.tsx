@@ -76,10 +76,10 @@ export const SatelliteSwitcher: React.FC<SatelliteSwitcherProps> = ({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label="Select satellite to assess mission impact"
-        className="inline-flex items-center space-x-2 px-3.5 py-2 rounded-2xl bg-white/[0.06] border border-white/15 hover:border-cyan-400/50 hover:shadow-glow-cyan text-xs sm:text-sm font-sans text-slate-100 hover:text-white transition-all duration-200"
+        className="glass-fade-pill inline-flex items-center space-x-2 px-4 py-2 text-xs sm:text-sm font-sans text-slate-100 hover:text-white transition-all duration-200"
       >
-        <Satellite className="w-4 h-4 text-cyan-400 shrink-0" />
-        <span className="font-display font-semibold text-white">
+        <Satellite className="w-4 h-4 text-cyan-400 shrink-0" strokeWidth={1.6} />
+        <span className="font-body font-semibold text-white">
           {currentSat ? currentSat.name : 'Select Satellite'}
         </span>
         <ChevronDown
@@ -92,12 +92,13 @@ export const SatelliteSwitcher: React.FC<SatelliteSwitcherProps> = ({
       {isOpen && (
         <div
           role="listbox"
-          className="glass-surface-chip absolute right-0 mt-2 w-64 bg-[#081022]/95 z-50 py-1.5"
+          className="glass-fade-popover absolute left-0 sm:right-0 sm:left-auto mt-2 w-64 z-50 py-1.5"
         >
-          <div className="px-3.5 py-2 type-label text-[10px] border-b border-white/10">
+          <div className="px-3.5 py-2 type-label text-[10px]">
             Switch Target Satellite
           </div>
-          <div className="max-h-60 overflow-y-auto py-1">
+          <div className="divider-h" aria-hidden="true" />
+          <div data-lenis-prevent className="max-h-60 overflow-y-auto overscroll-contain py-1">
             {satellites.map((sat) => {
               const isSelected = sat.noradId === currentNoradId;
               return (
@@ -108,12 +109,12 @@ export const SatelliteSwitcher: React.FC<SatelliteSwitcherProps> = ({
                   onClick={() => handleSelect(sat.noradId)}
                   className={`w-full flex items-center justify-between px-3.5 py-2 text-xs transition-colors ${
                     isSelected
-                      ? 'bg-cyan-500/15 text-cyan-200 font-semibold'
-                      : 'text-slate-200 hover:bg-white/[0.06] hover:text-white'
+                      ? 'row-selected-fade text-cyan-200 font-semibold'
+                      : 'border-l-2 border-l-transparent text-slate-200 row-hover-fade hover:text-white'
                   }`}
                 >
                   <div className="flex flex-col text-left">
-                    <span className="font-display font-semibold text-slate-100">{sat.name}</span>
+                    <span className="font-body font-semibold text-slate-100">{sat.name}</span>
                     <span className="text-[11px] text-[#94adc9] font-sans">
                       <span className="font-data">#{sat.noradId}</span>{' '}
                       {sat.category ? `• ${sat.category}` : ''}

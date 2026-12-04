@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 
 interface CriticalityGaugeProps {
   score: number;
@@ -7,9 +7,30 @@ interface CriticalityGaugeProps {
 
 export const CriticalityGauge: React.FC<CriticalityGaugeProps> = ({ score, tier }) => {
   const [animatedScore, setAnimatedScore] = useState<number>(0);
+  const [isVisible, setIsVisible] = useState<boolean>(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const uid = useId().replace(/:/g, '');
   const gradId = `cyanTealGaugeGrad-${uid}`;
   const glowId = `gaugeGlow-${uid}`;
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setIsVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsVisible(true);
+        }
+      },
+      { threshold: 0.25 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -17,10 +38,11 @@ export const CriticalityGauge: React.FC<CriticalityGaugeProps> = ({ score, tier 
       setAnimatedScore(score);
       return;
     }
+    if (!isVisible) return;
 
     setAnimatedScore(0);
     const startTime = performance.now();
-    const duration = 650;
+    const duration = 780;
 
     let animFrame: number;
     const animate = (now: number) => {
@@ -36,7 +58,7 @@ export const CriticalityGauge: React.FC<CriticalityGaugeProps> = ({ score, tier 
 
     animFrame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(animFrame);
-  }, [score]);
+  }, [score, isVisible]);
 
   const r = 68;
   const circumference = Math.PI * r;
@@ -45,15 +67,17 @@ export const CriticalityGauge: React.FC<CriticalityGaugeProps> = ({ score, tier 
 
   return (
     <div
-      className="flex flex-col items-center justify-center relative select-none"
+      ref={containerRef}
+      className="flex flex-col items-start justify-start w-full relative select-none text-left"
       role="meter"
       aria-valuenow={score}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-label={`Mission Criticality Score: ${score} out of 100, ${tier}`}
     >
-      <div className="relative w-52 h-32 flex items-end justify-center">
-        <svg viewBox="0 0 180 108" className="w-52 h-32 overflow-visible">
+      {/* Left-aligned Semi-Circular Gauge Arc */}
+      <div className="relative w-48 h-28 flex items-end justify-start">
+        <svg viewBox="14 20 152 84" className="w-48 h-28 overflow-visible">
           <defs>
             <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stopColor="#06b6d4">
@@ -105,23 +129,21 @@ export const CriticalityGauge: React.FC<CriticalityGaugeProps> = ({ score, tier 
             className="transition-all duration-75"
           />
         </svg>
-
-        {/* Center Score (Big KPI Tabular Nums) */}
-        <div className="absolute inset-0 flex flex-col items-center justify-end pb-1 pointer-events-none">
-          <div className="flex items-baseline space-x-1">
-            <span className="type-kpi text-white text-glow-cyan">{animatedScore}</span>
-            <span className="text-xs font-data font-medium text-[#94adc9]">/ 100</span>
-          </div>
-        </div>
       </div>
 
-      {/* Tier Pill Badge below Gauge */}
-      <div className="mt-3">
+      {/* Left-aligned Score Readout */}
+      <div className="flex items-baseline space-x-1.5 mt-2">
+        <span className="type-kpi text-white text-glow-cyan">{animatedScore}</span>
+        <span className="text-xs font-data font-medium text-[#94adc9]">/ 100</span>
+      </div>
+
+      {/* Left-aligned Tier Pill Badge below Score (borderless soft accent) */}
+      <div className="mt-2.5">
         <span
-          className={`inline-flex items-center px-3.5 py-1 rounded-full text-xs font-sans font-semibold tracking-wide border ${
+          className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-sans font-semibold tracking-wide ${
             isTier1
-              ? 'border-rose-400/50 bg-rose-500/15 text-rose-200 pulse-critical-soft'
-              : 'border-cyan-400/45 bg-cyan-500/15 text-cyan-200 shadow-glow-cyan'
+              ? 'bg-rose-500/15 text-rose-300 pulse-critical-soft'
+              : 'bg-cyan-500/15 text-cyan-200'
           }`}
         >
           {tier}

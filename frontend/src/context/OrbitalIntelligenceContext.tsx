@@ -57,6 +57,11 @@ interface OrbitalIntelligenceContextType {
   selectedMissionProfile: SatelliteMissionProfile | null;
   aiBriefing: OperatorAIBriefing | null;
 
+  // Global Incident Dossier Drawer state (accessible from any section)
+  dossierConjunction: ConjunctionEvent | null;
+  openDossier: (conj: ConjunctionEvent) => void;
+  closeDossier: () => void;
+
   // System status & provenance
   loading: boolean;
   conjunctionsLoading: boolean;
@@ -107,6 +112,7 @@ export const OrbitalIntelligenceProvider: React.FC<{ children: React.ReactNode }
 
   const [selectedNoradId, setSelectedNoradId] = useState<number>(44431); // Default CARTOSAT-3
   const [selectedConjunction, setSelectedConjunction] = useState<ConjunctionEvent | null>(null);
+  const [dossierConjunction, setDossierConjunction] = useState<ConjunctionEvent | null>(null);
   const [selectedMissionProfile, setSelectedMissionProfile] = useState<SatelliteMissionProfile | null>(null);
   const [aiBriefing, setAiBriefing] = useState<OperatorAIBriefing | null>(null);
 
@@ -279,15 +285,43 @@ export const OrbitalIntelligenceProvider: React.FC<{ children: React.ReactNode }
       setSatellites(missRes.catalogue);
       setMissionSource(missRes.source);
 
-      // Select initial conjunction if available
-      const initConj = conjRes.events[0] || null;
-      setSelectedConjunction(initConj);
+      // Honor ?satellite=NORAD and ?event=CONJ_ID URL params on load
+      let targetId = 44431;
+      let initConj = conjRes.events[0] || null;
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        const satParam = params.get('satellite');
+        if (satParam) {
+          const parsedId = parseInt(satParam, 10);
+          if (!isNaN(parsedId)) {
+            targetId = normalizeNoradId(parsedId);
+          }
+        }
+        const eventParam = params.get('event');
+        if (eventParam) {
+          const matchedEvent = conjRes.events.find(
+            (c) => c.conjunction_id === eventParam || c.eventId === eventParam
+          );
+          if (matchedEvent) {
+            initConj = matchedEvent;
+            setDossierConjunction(matchedEvent);
+            if (!satParam) {
+              targetId = normalizeNoradId(matchedEvent.primary_object.norad_id);
+            }
+          }
+        }
+      }
 
-      // Select default satellite (CARTOSAT-3 or first available)
-      const targetId = 44431;
+      // If a ?satellite param was supplied, prefer a conjunction linked to that satellite
+      if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('satellite')) {
+        const related = conjRes.events.find((c) => isSameSatellite(c.primary_object.norad_id, targetId));
+        if (related) initConj = related;
+      }
+
+      setSelectedConjunction(initConj);
       setSelectedNoradId(targetId);
 
-      // Fetch mission profile and briefing for defaults
+      // Fetch mission profile and briefing for initial target
       const profile = await fetchMissionProfileForSatellite(targetId);
       setSelectedMissionProfile(profile);
 
@@ -393,6 +427,23 @@ export const OrbitalIntelligenceProvider: React.FC<{ children: React.ReactNode }
         ? { ...prev, investigation_status: status }
         : prev
     );
+    setDossierConjunction((prev) =>
+      prev && (prev.conjunction_id === eventId || prev.eventId === eventId)
+        ? { ...prev, investigation_status: status }
+        : prev
+    );
+  }, []);
+
+  const openDossier = useCallback(
+    (conj: ConjunctionEvent) => {
+      setDossierConjunction(conj);
+      selectConjunction(conj);
+    },
+    [selectConjunction]
+  );
+
+  const closeDossier = useCallback(() => {
+    setDossierConjunction(null);
   }, []);
 
   // Compute overall system data fidelity for the top-bar chip
@@ -424,6 +475,9 @@ export const OrbitalIntelligenceProvider: React.FC<{ children: React.ReactNode }
     selectedConjunction,
     selectedMissionProfile,
     aiBriefing,
+    dossierConjunction,
+    openDossier,
+    closeDossier,
     loading,
     conjunctionsLoading,
     briefingLoading,

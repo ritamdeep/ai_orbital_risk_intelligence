@@ -7,7 +7,6 @@ import { CriticalityScoringTab } from './CriticalityScoringTab';
 import { EarthServiceImpactTab } from './EarthServiceImpactTab';
 import { ContinuityRedundancyTab } from './ContinuityRedundancyTab';
 import { AIBriefingTab } from './AIBriefingTab';
-import { GlassCard } from '../common/GlassCard';
 import { formatOperator, formatEnum } from '../../utils/textFormatters';
 import { useOrbitalIntelligence } from '../../context/OrbitalIntelligenceContext';
 import { Sparkles, Info, Layers } from 'lucide-react';
@@ -48,13 +47,13 @@ export const MissionImpactView: React.FC<MissionImpactViewProps> = ({
 
   if (!missionProfile) {
     return (
-      <GlassCard className="p-10 text-center text-[#b4c6dc] space-y-3">
-        <Layers className="w-12 h-12 text-[#94adc9] mx-auto opacity-70" />
+      <div className="glass-fade py-10 text-left text-[#b4c6dc] space-y-3">
+        <Layers className="w-12 h-12 text-[#94adc9] opacity-70" strokeWidth={1.5} />
         <h3 className="type-card-title text-white">No Satellite Selected</h3>
-        <p className="text-sm text-[#b4c6dc] max-w-md mx-auto">
+        <p className="text-sm text-[#b4c6dc] max-w-md">
           Select a satellite from the Satellite Intelligence catalogue or Conjunction Feed to evaluate downstream service continuity and redundancy gaps.
         </p>
-      </GlassCard>
+      </div>
     );
   }
 
@@ -81,20 +80,19 @@ export const MissionImpactView: React.FC<MissionImpactViewProps> = ({
   };
 
   return (
-    <div className="w-full space-y-6 select-none">
-      {/* SATELLITE HEADER GLASS CARD */}
-      <GlassCard
-        selected
-        glow="violet"
-        className="p-5 sm:p-6 flex flex-col min-[900px]:flex-row min-[900px]:items-center justify-between gap-6 relative overflow-hidden"
+    <div className="w-full space-y-7 select-none">
+      {/* SATELLITE HEADER BAND (Line-Partitioned, No Box) */}
+      <div
+        data-stagger-card
+        className="glass-fade py-3 grid grid-cols-1 min-[900px]:grid-cols-[minmax(0,1fr)_1px_auto] gap-7 items-start relative"
       >
         {/* Left: Satellite Identifiers & Description */}
-        <div className="flex-1 space-y-2.5 z-10">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-3 py-0.5 text-xs font-data font-semibold rounded-full bg-cyan-500/15 text-cyan-200 border border-cyan-400/40 shadow-glow-cyan">
+        <div className="space-y-3 z-10">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="px-3 py-0.5 text-xs font-data font-semibold rounded-full bg-cyan-500/15 text-cyan-200">
               NORAD #{missionProfile.norad_id}
             </span>
-            <span className="px-3 py-0.5 text-xs font-sans font-semibold rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-400/40 shadow-glow-green">
+            <span className="px-3 py-0.5 text-xs font-sans font-semibold rounded-full bg-emerald-500/15 text-emerald-200">
               {formattedStatus}
             </span>
             <span className="text-xs text-[#94adc9] font-sans">
@@ -102,7 +100,7 @@ export const MissionImpactView: React.FC<MissionImpactViewProps> = ({
             </span>
           </div>
 
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-white mt-1">
+          <h1 className="font-heading text-[clamp(1.1rem,2.4vw,1.7rem)] font-normal tracking-[0.16em] text-white mt-1 break-words">
             {missionProfile.name}
           </h1>
 
@@ -110,7 +108,7 @@ export const MissionImpactView: React.FC<MissionImpactViewProps> = ({
             Operator: <span className="text-slate-100 font-medium">{formattedOperatorName}</span>
           </p>
 
-          <p className="type-body text-[#b4c6dc] max-w-2xl pt-0.5">
+          <p className="type-body text-[#c4d2e6] max-w-2xl pt-0.5">
             {missionProfile.primary_mission_purpose}
           </p>
 
@@ -123,37 +121,40 @@ export const MissionImpactView: React.FC<MissionImpactViewProps> = ({
           )}
         </div>
 
-        {/* Right: Satellite Switcher & Animated Criticality Gauge */}
-        <div className="flex flex-col items-center min-[900px]:items-end justify-between gap-4 z-10 shrink-0">
+        {/* Vertical Fading Divider on Desktop / Horizontal on Mobile */}
+        <div className="divider-col-900" aria-hidden="true" />
+
+        {/* Right: Satellite Switcher & Animated Criticality Gauge (Left-aligned within column) */}
+        <div className="flex flex-col items-start justify-between gap-4 z-10 shrink-0 min-[900px]:min-w-[260px]">
           <SatelliteSwitcher
             currentNoradId={missionProfile.norad_id}
             onSelectSatellite={(id) => onSelectSatellite?.(id)}
             availableSatellites={availableSatellites}
           />
 
-          <div className="flex flex-col items-center">
+          <div className="flex flex-col items-start">
             <CriticalityGauge score={criticality.score} tier={formattedTier} />
-            <span className="text-xs text-[#94adc9] font-sans mt-2 text-center">
+            <span className="text-xs text-[#94adc9] font-sans mt-2 text-left">
               Mission criticality does not change collision probability.
             </span>
           </div>
         </div>
-      </GlassCard>
+      </div>
 
-      {/* SUB-TAB PILL NAVIGATION */}
+      <div className="divider-h" aria-hidden="true" />
+
+      {/* SUB-TAB PILL NAVIGATION (Borderless Feathered Pill) */}
       <div className="flex items-center justify-start overflow-x-auto pb-1">
-        <GlassCard
-          as="nav"
-          variant="pill"
+        <nav
           role="tablist"
           aria-label="Mission impact analysis views"
-          className="flex items-center p-1.5 shrink-0 gap-1"
+          className="glass-fade-pill flex items-center p-1.5 shrink-0 gap-1"
         >
           {subTabs.map((tab, idx) => {
             const isActive = activeTab === tab.id;
             const activeClass = tab.hasSparkle
-              ? 'glass-selected-violet bg-violet-500/20 text-violet-100 font-semibold'
-              : 'glass-selected bg-cyan-500/20 text-cyan-200 font-semibold';
+              ? 'bg-violet-500/20 text-violet-100 font-semibold'
+              : 'bg-cyan-500/20 text-cyan-200 font-semibold';
 
             return (
               <button
@@ -163,14 +164,14 @@ export const MissionImpactView: React.FC<MissionImpactViewProps> = ({
                 tabIndex={isActive ? 0 : -1}
                 onClick={() => setActiveTab(tab.id)}
                 onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                className={`relative flex items-center space-x-1.5 px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-sans font-medium transition-all duration-200 whitespace-nowrap ${
+                className={`relative flex items-center space-x-1.5 px-4 py-1.5 rounded-full text-xs sm:text-[13px] font-sans font-medium transition-all duration-200 whitespace-nowrap border-0 ${
                   isActive
                     ? activeClass
-                    : 'border border-transparent text-[#b4c6dc] hover:text-white hover:bg-white/[0.06]'
+                    : 'bg-transparent text-[#b4c6dc] hover:text-white hover:bg-white/[0.06]'
                 }`}
               >
                 {tab.hasSparkle && (
-                  <Sparkles className="w-3.5 h-3.5 text-violet-300 shrink-0" />
+                  <Sparkles className="w-3.5 h-3.5 text-violet-300 shrink-0" strokeWidth={1.6} />
                 )}
                 <span>{tab.label}</span>
                 {tab.count !== undefined && (
@@ -181,14 +182,11 @@ export const MissionImpactView: React.FC<MissionImpactViewProps> = ({
               </button>
             );
           })}
-        </GlassCard>
+        </nav>
       </div>
 
-      {/* ACTIVE SUB-TAB BODY */}
-      <GlassCard
-        glow={activeTab === 'ai_brief' ? 'violet' : 'cyan'}
-        className="p-5 sm:p-7 relative overflow-hidden"
-      >
+      {/* ACTIVE SUB-TAB BODY (Borderless Feathered Frosted Backdrop) */}
+      <div data-stagger-card className="glass-fade py-4 relative">
         {activeTab === 'criticality' && <CriticalityScoringTab criticality={criticality} />}
 
         {activeTab === 'earth_impact' && <EarthServiceImpactTab earthImpact={earth_impact} />}
@@ -202,18 +200,17 @@ export const MissionImpactView: React.FC<MissionImpactViewProps> = ({
         )}
 
         {activeTab === 'ai_brief' && <AIBriefingTab aiBriefing={aiBriefing} />}
-      </GlassCard>
+      </div>
 
-      {/* COMPACT FOOTER DISCLAIMER */}
-      <GlassCard
-        variant="chip"
-        className="p-3.5 flex items-start sm:items-center space-x-2.5 text-xs text-[#b4c6dc]"
-      >
-        <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5 sm:mt-0" />
+      <div className="divider-h" aria-hidden="true" />
+
+      {/* COMPACT FOOTER DISCLAIMER (Borderless) */}
+      <div className="py-1 flex items-start sm:items-center space-x-2.5 text-xs text-[#b4c6dc]">
+        <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5 sm:mt-0" strokeWidth={1.6} />
         <p className="leading-relaxed">
           <strong className="text-slate-100 font-semibold">ASTRAVIGIL Scientific Disclaimer:</strong> Preliminary close-approach screening is based on public SGP4 mean elements and does not constitute a certified Conjunction Data Message (CDM). High mission criticality increases intervention priority but does not alter orbital collision mechanics.
         </p>
-      </GlassCard>
+      </div>
     </div>
   );
 };

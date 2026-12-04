@@ -20,7 +20,7 @@ export const RiskAnalysisView: React.FC<RiskAnalysisViewProps> = ({
     selectedConjunction || (conjunctions.length > 0 ? conjunctions[0] : null);
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 flex flex-col justify-between gap-5">
+    <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 flex flex-col justify-between gap-5">
       {/* Top Page Header (Consistent Position & Scale) */}
       <div>
         <h1 className="type-page-title">Close-Approach Risk Analysis</h1>
@@ -29,9 +29,9 @@ export const RiskAnalysisView: React.FC<RiskAnalysisViewProps> = ({
         </p>
       </div>
 
-      {/* Main 2-Column Responsive Layout */}
-      <div className="grid grid-cols-1 min-[960px]:grid-cols-12 gap-6 items-stretch flex-1">
-        <div className="min-[960px]:col-span-8 flex flex-col min-h-[500px]">
+      {/* Main 2-Column Responsive Layout with Fading Column Divider */}
+      <div className="grid grid-cols-1 min-[960px]:grid-cols-[minmax(0,8fr)_1px_minmax(0,4fr)] gap-7 items-stretch flex-1">
+        <div className="flex flex-col min-h-[500px]">
           <RiskMatrix2D
             conjunctions={conjunctions}
             selectedConjunction={activeConjunction}
@@ -39,7 +39,9 @@ export const RiskAnalysisView: React.FC<RiskAnalysisViewProps> = ({
           />
         </div>
 
-        <div className="min-[960px]:col-span-4 flex flex-col min-h-[500px]">
+        <div className="divider-col-960" aria-hidden="true" />
+
+        <div className="flex flex-col min-h-[500px]">
           <SelectedConjunctionPanel
             conjunction={activeConjunction}
             onOpenAlertsCentre={onNavigateToAlerts}
@@ -47,8 +49,8 @@ export const RiskAnalysisView: React.FC<RiskAnalysisViewProps> = ({
         </div>
       </div>
 
-      {/* Centered Footer Disclaimer Line */}
-      <div className="text-center pt-1 pb-1">
+      {/* Left-Aligned Footer Disclaimer Line */}
+      <div className="text-left pt-1 pb-1">
         <p className="text-xs text-[#94adc9] font-sans">
           Preliminary close-approach screening is based on public SGP4 mean elements and does not constitute a certified Conjunction Data Message (CDM).
         </p>

@@ -9,7 +9,6 @@ import {
   MAX_MISS_DISTANCE_KM,
   MAX_CRITICALITY_SCORE,
 } from '../../constants/screeningConfig';
-import { GlassCard } from '../common/GlassCard';
 import { Info } from 'lucide-react';
 
 export interface RiskMatrix2DProps {
@@ -240,13 +239,17 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
   const hasSelection = Boolean(selectedConjunction);
 
   return (
-    <GlassCard className="p-5 sm:p-6 flex flex-col justify-between relative overflow-hidden h-full">
+    <div
+      data-transition-matrix
+      data-stagger-card
+      className="glass-fade py-2 flex flex-col justify-between relative h-full"
+    >
       {/* Top Header & Legend */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-white/10 gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 gap-3">
         <div>
           <div className="flex items-center space-x-2.5 flex-wrap gap-y-1">
             <h2 className="type-card-title text-white">Two-Dimensional Decision Matrix</h2>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-sans font-semibold tracking-[0.06em] bg-cyan-500/15 text-cyan-200 border border-cyan-400/35 uppercase">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-sans font-semibold tracking-[0.06em] bg-cyan-500/15 text-cyan-200 uppercase">
               Scientific Rule #5 Compliant
             </span>
           </div>
@@ -272,8 +275,10 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
         </div>
       </div>
 
+      <div className="divider-h" aria-hidden="true" />
+
       {/* SVG Scatter Plot Area */}
-      <div className="relative mt-3 flex justify-center w-full overflow-x-auto">
+      <div className="relative mt-3 flex justify-start w-full overflow-x-auto">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="w-full h-auto select-none font-sans"
@@ -649,11 +654,8 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
 
         {/* Hover Tooltip */}
         {hoveredEvent && (
-          <GlassCard
-            variant="chip"
-            className="absolute top-3 right-5 p-3.5 text-xs max-w-xs z-20 pointer-events-none"
-          >
-            <div className="font-display font-semibold text-cyan-200 text-sm">
+          <div className="glass-fade-popover absolute top-3 right-5 p-3.5 text-xs max-w-xs z-20 pointer-events-none">
+            <div className="font-body font-semibold text-cyan-200 text-sm">
               {hoveredEvent.primary_object.name}
             </div>
             <div className="text-[#94adc9] text-xs font-sans">
@@ -688,15 +690,16 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
                 </span>
               </div>
             </div>
-            <div className="mt-2.5 pt-2 border-t border-white/10 text-[11px] text-cyan-300 font-sans">
+            <div className="divider-h my-2.5" aria-hidden="true" />
+            <div className="text-[11px] text-cyan-300 font-sans">
               Click node to inspect full telemetry in right panel
             </div>
-          </GlassCard>
+          </div>
         )}
       </div>
 
       {/* Dynamic Scale Hint + Threshold Note Caption */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-[#94adc9] mt-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-[#94adc9] mt-3">
         <span className="font-sans">
           X-axis dynamically scaled{' '}
           <span className="font-data text-cyan-300">0–{xMax} km</span> to fit all{' '}
@@ -709,13 +712,15 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
         </span>
       </div>
 
-      {/* Bottom Operational Guideline Callout Box */}
-      <div className="mt-3 bg-white/[0.03] border border-white/10 rounded-2xl p-3.5 flex items-start space-x-3 text-xs sm:text-sm text-[#b4c6dc]">
-        <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+      <div className="divider-h my-4" aria-hidden="true" />
+
+      {/* Bottom Operational Guideline (Borderless) */}
+      <div className="flex items-start space-x-3 text-xs sm:text-sm text-[#b4c6dc]">
+        <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" strokeWidth={1.6} />
         <p className="leading-relaxed">
           <span className="font-semibold text-slate-100">Operational Guideline:</span> High mission criticality increases the urgency of operator intervention, but does not alter orbital mechanics or collision probability. Both axes must be investigated independently during conjunction evaluation.
         </p>
       </div>
-    </GlassCard>
+    </div>
   );
 };

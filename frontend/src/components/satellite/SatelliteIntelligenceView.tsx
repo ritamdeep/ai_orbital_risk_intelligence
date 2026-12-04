@@ -3,7 +3,6 @@ import { useSatelliteIntelligence } from '../../hooks/useSatelliteIntelligence';
 import { SatelliteCategory } from '../../types/satelliteIntelligence';
 import { CriticalityGauge } from './CriticalityGauge';
 import { SatelliteHeroIllustration } from './SatelliteHeroIllustration';
-import { GlassCard } from '../common/GlassCard';
 import {
   Search,
   Satellite,
@@ -93,13 +92,13 @@ export const SatelliteIntelligenceView: React.FC<SatelliteIntelligenceViewProps>
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 select-none">
-      {/* 3-COLUMN RESPONSIVE LAYOUT */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8 select-none">
+      {/* 3-COLUMN RESPONSIVE LINE-PARTITIONED LAYOUT (Full-height vertical fading hairlines on desktop, horizontal on mobile) */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_1px_minmax(0,6fr)_1px_minmax(0,3fr)] gap-7 lg:gap-7 items-stretch">
         {/* ======================================================== */}
-        {/* COLUMN 1: SATELLITE CATALOGUE (25% / lg:col-span-3)       */}
+        {/* COLUMN 1: SATELLITE CATALOGUE                             */}
         {/* ======================================================== */}
-        <GlassCard className="lg:col-span-3 p-5 space-y-4">
+        <div data-transition-catalogue className="glass-fade py-2 space-y-5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="type-card-title text-white">Satellite Catalogue</h2>
             <span className="text-xs font-sans text-[#94adc9]">
@@ -107,19 +106,19 @@ export const SatelliteIntelligenceView: React.FC<SatelliteIntelligenceViewProps>
             </span>
           </div>
 
-          {/* Search Input */}
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94adc9]" />
+          {/* Borderless Feathered Search Input */}
+          <div className="glass-fade-pill relative flex items-center px-3.5 py-2">
+            <Search className="w-4 h-4 text-[#94adc9] mr-2.5 shrink-0" strokeWidth={1.6} />
             <input
               type="text"
               placeholder="Search by satellite or NORAD ID..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-2xl bg-white/[0.05] border border-white/10 text-white placeholder-[#94adc9] focus:outline-none focus:border-cyan-400/60 transition-all font-sans"
+              className="w-full bg-transparent text-xs sm:text-sm text-white placeholder-[#94adc9] focus:outline-none font-sans"
             />
           </div>
 
-          {/* Category Filter Pills */}
+          {/* Borderless Category Filter Chips */}
           <div className="flex flex-wrap gap-1.5 pt-0.5">
             {categories.map((cat) => {
               const isSelected = selectedCategory === cat;
@@ -127,10 +126,10 @@ export const SatelliteIntelligenceView: React.FC<SatelliteIntelligenceViewProps>
                 <button
                   key={cat}
                   onClick={() => setSelectedCategory(cat)}
-                  className={`px-3 py-1 rounded-full text-xs font-sans font-medium transition-all duration-200 ${
+                  className={`px-3 py-1 rounded-full text-xs font-sans transition-colors duration-200 border-0 ${
                     isSelected
-                      ? 'border border-cyan-400/55 bg-cyan-500/15 text-cyan-200 shadow-glow-cyan font-semibold'
-                      : 'border border-white/10 bg-white/[0.04] text-[#b4c6dc] hover:text-white hover:border-white/20'
+                      ? 'bg-cyan-400/15 text-cyan-200 font-semibold'
+                      : 'bg-transparent text-[#94adc9] hover:text-white hover:bg-white/[0.05] font-medium'
                   }`}
                 >
                   {cat}
@@ -139,11 +138,16 @@ export const SatelliteIntelligenceView: React.FC<SatelliteIntelligenceViewProps>
             })}
           </div>
 
-          {/* Scrollable Satellite List (Lightweight rows; glowing animated border on selected) */}
-          <div className="space-y-2 max-h-[560px] overflow-y-auto pr-1">
+          <div className="divider-h" aria-hidden="true" />
+
+          {/* Scrollable Satellite List (Hairline-separated rows, 2px cyan left accent on active; data-lenis-prevent isolates inner wheel scroll) */}
+          <div
+            data-lenis-prevent
+            className="max-h-[560px] overflow-y-auto overscroll-contain pr-1"
+          >
             {filteredSatellites.length === 0 ? (
-              <div className="py-10 text-center text-sm text-[#b4c6dc] space-y-2">
-                <XCircle className="w-8 h-8 mx-auto text-[#94adc9] opacity-70" />
+              <div className="py-10 text-left text-sm text-[#b4c6dc] space-y-2">
+                <XCircle className="w-8 h-8 text-[#94adc9] opacity-70" strokeWidth={1.5} />
                 <p>No satellites match your filters</p>
                 <button
                   onClick={() => {
@@ -156,126 +160,163 @@ export const SatelliteIntelligenceView: React.FC<SatelliteIntelligenceViewProps>
                 </button>
               </div>
             ) : (
-              filteredSatellites.map((sat) => {
+              filteredSatellites.map((sat, idx) => {
                 const isSelected = selectedSatellite?.id === sat.id;
 
                 return (
-                  <button
-                    key={sat.id}
-                    onClick={() => setSelectedSatelliteId(sat.id)}
-                    tabIndex={0}
-                    className={`w-full text-left p-3 rounded-2xl transition-all duration-200 flex items-center space-x-3 border ${
-                      isSelected
-                        ? 'glass-selected bg-cyan-500/15'
-                        : 'border-white/[0.08] bg-white/[0.025] hover:bg-white/[0.06] hover:border-cyan-400/30'
-                    }`}
-                  >
-                    <div
-                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 border ${
+                  <React.Fragment key={sat.id}>
+                    {idx > 0 && <div className="divider-h-subtle" aria-hidden="true" />}
+                    <button
+                      onClick={() => setSelectedSatelliteId(sat.id)}
+                      tabIndex={0}
+                      className={`w-full text-left py-3.5 pl-3.5 pr-2 transition-all duration-200 flex items-center space-x-3 ${
                         isSelected
-                          ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200 shadow-glow-cyan'
-                          : 'bg-white/[0.05] border-white/10 text-[#94adc9]'
+                          ? 'row-selected-fade'
+                          : 'border-l-2 border-l-transparent row-hover-fade'
                       }`}
                     >
-                      <Satellite className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="font-display font-semibold text-sm text-white leading-tight truncate">
-                        {sat.name}
+                      <Satellite
+                        className={`w-4 h-4 shrink-0 ${
+                          isSelected ? 'text-cyan-300' : 'text-[#8fa3c4]'
+                        }`}
+                        strokeWidth={1.6}
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div
+                          className={`font-body font-semibold text-sm leading-tight truncate ${
+                            isSelected ? 'text-white' : 'text-slate-200'
+                          }`}
+                        >
+                          {sat.name}
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-[#94adc9] font-data">
+                            #{sat.noradId}
+                          </span>
+                          <span className="shrink-0 text-[10px] font-sans font-medium text-cyan-300/85">
+                            {sat.categoryChipLabel}
+                          </span>
+                        </div>
                       </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] text-[#94adc9] font-data">
-                          #{sat.noradId}
-                        </span>
-                        <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-sans font-medium border border-cyan-400/30 bg-cyan-500/10 text-cyan-200">
-                          {sat.categoryChipLabel}
-                        </span>
-                      </div>
-                    </div>
-                  </button>
+                    </button>
+                  </React.Fragment>
                 );
               })
             )}
           </div>
-        </GlassCard>
+        </div>
+
+        {/* FULL-HEIGHT FADING VERTICAL DIVIDER (Horizontal on mobile) */}
+        <div className="divider-col-lg" aria-hidden="true" />
 
         {/* ======================================================== */}
-        {/* COLUMN 2: CENTRE SATELLITE DETAILS (50% / lg:col-span-6)   */}
+        {/* COLUMN 2: CENTRE SATELLITE DETAILS                        */}
         {/* ======================================================== */}
-        <div className="lg:col-span-6 space-y-5">
+        <div data-stagger-card className="py-2 space-y-6">
           {selectedSatellite ? (
             <>
-              {/* Header: Satellite Name & Category Chips */}
-              <GlassCard
-                selected
-                className="p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3"
-              >
+              {/* Header: Satellite Name & Borderless Category Tags */}
+              <div className="glass-fade flex flex-wrap items-center justify-between gap-3 pb-2">
                 <h1 className="type-page-title">{selectedSatellite.name}</h1>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-3 py-1 rounded-full text-xs font-sans font-semibold border border-cyan-400/45 bg-cyan-500/15 text-cyan-200 shadow-glow-cyan">
+                  <span className="px-3 py-1 rounded-full text-xs font-sans font-semibold bg-cyan-500/15 text-cyan-200">
                     {selectedSatellite.orbitSubtype}
                   </span>
-                  <span className="px-3 py-1 rounded-full text-xs font-sans font-semibold border border-violet-400/40 bg-violet-500/15 text-violet-200 shadow-glow-violet">
+                  <span className="px-3 py-1 rounded-full text-xs font-sans font-semibold bg-violet-500/15 text-violet-200">
                     {selectedSatellite.category}
                   </span>
                 </div>
-              </GlassCard>
+              </div>
 
-              {/* Hero Panel with 3D Orbital Satellite Model */}
+              <div className="divider-h" aria-hidden="true" />
+
+              {/* Hero Panel with 3D Orbital Satellite Model (vertical edge fade) */}
               <SatelliteHeroIllustration satelliteName={selectedSatellite.name} />
 
-              {/* 2x3 Grid of Stat Tiles inside a single cohesive GlassCard */}
-              <GlassCard className="p-4 sm:p-5">
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-3.5">
+              <div className="divider-h" aria-hidden="true" />
+
+              {/* 6 Spec Tiles Grid: Clean Data Table with Internal Fading Hairlines & No Outer Border */}
+              <div className="glass-fade relative py-1">
+                <div className="relative grid grid-cols-2 sm:grid-cols-3 auto-rows-fr">
+                  {/* Desktop (sm+) internal fading grid hairlines: 2 vertical + 1 horizontal */}
+                  <div
+                    className="hidden sm:block divider-v pointer-events-none absolute top-0 bottom-0 left-1/3"
+                    aria-hidden="true"
+                  />
+                  <div
+                    className="hidden sm:block divider-v pointer-events-none absolute top-0 bottom-0 left-2/3"
+                    aria-hidden="true"
+                  />
+                  <div
+                    className="hidden sm:block divider-h pointer-events-none absolute left-0 right-0 top-1/2"
+                    aria-hidden="true"
+                  />
+
+                  {/* Mobile (<sm) internal fading grid hairlines: 1 vertical + 2 horizontal */}
+                  <div
+                    className="sm:hidden divider-v pointer-events-none absolute top-0 bottom-0 left-1/2"
+                    aria-hidden="true"
+                  />
+                  <div
+                    className="sm:hidden divider-h pointer-events-none absolute left-0 right-0 top-1/3"
+                    aria-hidden="true"
+                  />
+                  <div
+                    className="sm:hidden divider-h pointer-events-none absolute left-0 right-0 top-2/3"
+                    aria-hidden="true"
+                  />
+
+                  <div className="py-5 pr-4 sm:pr-5">
                     <div className="type-label">Altitude</div>
-                    <div className="text-lg font-semibold font-data text-white mt-1">
+                    <div className="text-lg font-semibold font-data text-white mt-1.5">
                       {selectedSatellite.altitudeKm.toLocaleString()} km
                     </div>
                   </div>
 
-                  <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-3.5">
+                  <div className="py-5 pl-4 sm:px-5">
                     <div className="type-label">Orbit type</div>
-                    <div className="text-lg font-semibold font-data text-cyan-200 mt-1">
+                    <div className="text-lg font-semibold font-data text-cyan-200 mt-1.5">
                       {selectedSatellite.orbit}
                     </div>
                   </div>
 
-                  <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-3.5">
+                  <div className="py-5 pr-4 sm:pr-0 sm:pl-5">
                     <div className="type-label">Operator</div>
-                    <div className="text-base font-display font-semibold text-white mt-1 truncate">
+                    <div className="text-base font-body font-semibold text-white mt-1.5 truncate">
                       {selectedSatellite.operator}
                     </div>
                   </div>
 
-                  <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-3.5">
+                  <div className="py-5 pl-4 sm:pl-0 sm:pr-5">
                     <div className="type-label">Orbital period</div>
-                    <div className="text-lg font-semibold font-data text-white mt-1">
+                    <div className="text-lg font-semibold font-data text-white mt-1.5">
                       {selectedSatellite.periodMin} min
                     </div>
                   </div>
 
-                  <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-3.5">
+                  <div className="py-5 pr-4 sm:px-5">
                     <div className="type-label">Inclination</div>
-                    <div className="text-lg font-semibold font-data text-white mt-1">
+                    <div className="text-lg font-semibold font-data text-white mt-1.5">
                       {selectedSatellite.inclinationDeg}°
                     </div>
                   </div>
 
-                  <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-3.5">
+                  <div className="py-5 pl-4 sm:pl-5">
                     <div className="type-label">Mission status</div>
-                    <div className="text-base font-sans font-semibold text-emerald-300 mt-1 flex items-center space-x-2">
+                    <div className="text-base font-sans font-semibold text-emerald-300 mt-1.5 flex items-center space-x-2">
                       <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] animate-pulse" />
                       <span>{selectedSatellite.status}</span>
                     </div>
                   </div>
                 </div>
-              </GlassCard>
+              </div>
 
-              {/* Capabilities Card */}
-              <GlassCard className="p-5 sm:p-6 space-y-4">
-                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="divider-h" aria-hidden="true" />
+
+              {/* Capabilities Section (Line-Partitioned, No Box) */}
+              <div className="glass-fade py-2 space-y-4">
+                <div className="flex items-center justify-between gap-2 pb-1">
                   <h3 className="type-card-title text-white">Capabilities</h3>
                   {selectedSatellite.dataSource === 'mock' && (
                     <span className="text-xs text-[#94adc9] font-sans italic">
@@ -284,57 +325,64 @@ export const SatelliteIntelligenceView: React.FC<SatelliteIntelligenceViewProps>
                   )}
                 </div>
 
-                <div className="space-y-3 text-sm">
-                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between border-b border-white/[0.07] pb-2.5 gap-1">
+                <div className="text-sm">
+                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between py-3 gap-1">
                     <span className="text-[#94adc9] font-medium w-44 shrink-0">Sensor type</span>
-                    <span className="text-slate-100 font-medium text-right sm:text-left flex-1">
+                    <span className="text-slate-100 font-medium text-left flex-1">
                       {selectedSatellite.capabilities.sensorType}
                     </span>
                   </div>
+                  <div className="divider-h-subtle" aria-hidden="true" />
 
-                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between border-b border-white/[0.07] pb-2.5 gap-1">
+                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between py-3 gap-1">
                     <span className="text-[#94adc9] font-medium w-44 shrink-0">
                       Spatial resolution
                     </span>
-                    <span className="text-slate-100 font-medium text-right sm:text-left flex-1">
+                    <span className="text-slate-100 font-medium text-left flex-1">
                       {selectedSatellite.capabilities.spatialResolution}
                     </span>
                   </div>
+                  <div className="divider-h-subtle" aria-hidden="true" />
 
-                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between border-b border-white/[0.07] pb-2.5 gap-1">
+                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between py-3 gap-1">
                     <span className="text-[#94adc9] font-medium w-44 shrink-0">Revisit time</span>
-                    <span className="text-slate-100 font-medium text-right sm:text-left flex-1">
+                    <span className="text-slate-100 font-medium text-left flex-1">
                       {selectedSatellite.capabilities.revisitTime}
                     </span>
                   </div>
+                  <div className="divider-h-subtle" aria-hidden="true" />
 
-                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between border-b border-white/[0.07] pb-2.5 gap-1">
+                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between py-3 gap-1">
                     <span className="text-[#94adc9] font-medium w-44 shrink-0">Coverage</span>
-                    <span className="text-slate-100 font-medium text-right sm:text-left flex-1">
+                    <span className="text-slate-100 font-medium text-left flex-1">
                       {selectedSatellite.capabilities.coverage}
                     </span>
                   </div>
+                  <div className="divider-h-subtle" aria-hidden="true" />
 
-                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between py-3 gap-1">
                     <span className="text-[#94adc9] font-medium w-44 shrink-0">Data access</span>
-                    <span className="text-slate-100 font-medium text-right sm:text-left flex-1">
+                    <span className="text-slate-100 font-medium text-left flex-1">
                       {selectedSatellite.capabilities.dataAccess}
                     </span>
                   </div>
                 </div>
-              </GlassCard>
+              </div>
             </>
           ) : (
-            <GlassCard className="p-12 text-center text-[#b4c6dc]">
+            <div className="glass-fade py-12 text-left text-[#b4c6dc]">
               Select a satellite from the catalogue.
-            </GlassCard>
+            </div>
           )}
         </div>
 
+        {/* FULL-HEIGHT FADING VERTICAL DIVIDER (Horizontal on mobile) */}
+        <div className="divider-col-lg" aria-hidden="true" />
+
         {/* ======================================================== */}
-        {/* COLUMN 3: MISSION CRITICALITY (25% / lg:col-span-3)       */}
+        {/* COLUMN 3: MISSION CRITICALITY                             */}
         {/* ======================================================== */}
-        <GlassCard glow="violet" className="lg:col-span-3 p-5 space-y-5">
+        <div data-stagger-card className="glass-fade py-2 space-y-6">
           <div>
             <h2 className="type-card-title text-white">Mission Criticality</h2>
           </div>
@@ -346,17 +394,19 @@ export const SatelliteIntelligenceView: React.FC<SatelliteIntelligenceViewProps>
             />
           )}
 
-          {/* "Why this score" Section — One Cohesive Cyan-to-Teal Factor Bar Family */}
+          {selectedSatellite && <div className="divider-h" aria-hidden="true" />}
+
+          {/* "Why this score" Section — Separated by Fading Hairline */}
           {selectedSatellite && (
-            <div className="space-y-3 pt-3 border-t border-white/10">
+            <div className="space-y-3.5">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-display font-semibold text-white">
+                <span className="text-sm font-body font-semibold text-white">
                   Why this score
                 </span>
                 <span className="type-label text-[10px]">Explainable Criteria</span>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 {selectedSatellite.criticality.factors.map((factor, idx) => {
                   const currentVal = animatedFactorValues[idx] ?? factor.value;
 
@@ -387,7 +437,7 @@ export const SatelliteIntelligenceView: React.FC<SatelliteIntelligenceViewProps>
                       </div>
 
                       {activeTooltip === idx && (
-                        <div className="glass-surface-chip absolute left-0 bottom-full mb-1.5 z-30 bg-[#081022]/95 text-slate-100 text-xs p-2.5 max-w-xs font-sans pointer-events-none">
+                        <div className="glass-fade-popover absolute left-0 bottom-full mb-1.5 z-30 text-slate-100 text-xs p-2.5 max-w-xs font-sans pointer-events-none">
                           {factor.description}
                           {factor.inverted && (
                             <div className="text-cyan-300 mt-1 font-semibold">
@@ -402,21 +452,23 @@ export const SatelliteIntelligenceView: React.FC<SatelliteIntelligenceViewProps>
               </div>
 
               <div className="text-xs text-[#94adc9] flex items-center space-x-1.5 pt-0.5">
-                <Info className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                <Info className="w-3.5 h-3.5 text-cyan-400 shrink-0" strokeWidth={1.6} />
                 <span>*Fewer alternatives, higher criticality</span>
               </div>
             </div>
           )}
 
-          {/* Supported Earth Services */}
+          {selectedSatellite && <div className="divider-h" aria-hidden="true" />}
+
+          {/* Supported Earth Services — Separated by Fading Hairline, Borderless Items */}
           {selectedSatellite && (
-            <div className="space-y-2.5 pt-3 border-t border-white/10">
+            <div className="space-y-3">
               <div className="type-label">Supported Earth Services</div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-x-4 gap-y-2.5">
                 {selectedSatellite.supportedServices.map((service) => (
                   <div
                     key={service.name}
-                    className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-2xl text-xs font-sans font-medium border border-white/10 bg-white/[0.04] text-slate-100"
+                    className="inline-flex items-center space-x-1.5 text-xs font-sans font-medium text-slate-100"
                   >
                     {renderServiceIcon(service.icon)}
                     <span>{service.name}</span>
@@ -426,30 +478,30 @@ export const SatelliteIntelligenceView: React.FC<SatelliteIntelligenceViewProps>
             </div>
           )}
 
-          {/* Scientific Disclaimer Note Box */}
-          <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-3.5 text-xs text-[#b4c6dc] leading-relaxed">
-            <p>
-              Mission criticality does not change collision probability. It only indicates the importance of the service.
-            </p>
-          </div>
+          <div className="divider-h" aria-hidden="true" />
 
-          {/* Action Button: View Service Continuity */}
+          {/* Scientific Disclaimer Note (No Box) */}
+          <p className="text-xs text-[#b4c6dc] leading-relaxed">
+            Mission criticality does not change collision probability. It only indicates the importance of the service.
+          </p>
+
+          {/* Secondary Action Link-Button (Keeps "Explore Continuity" as the sole solid CTA) */}
           {selectedSatellite && (
             <div>
               <button
                 onClick={() => onNavigate('impact', selectedSatellite.noradId)}
-                className="btn-primary-glow w-full py-2.5 px-4 rounded-2xl text-sm flex items-center justify-center space-x-1.5"
+                className="btn-action-line group"
               >
                 <span>View Service Continuity</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
               </button>
             </div>
           )}
-        </GlassCard>
+        </div>
       </div>
 
       {/* FOOTER DISCLAIMER */}
-      <div className="text-center text-xs text-[#94adc9] font-sans pt-1">
+      <div className="text-left text-xs text-[#94adc9] font-sans pt-1">
         Mission criticality is an explainable, rule-based assessment. Physical orbital risk is assessed separately.
       </div>
     </div>
