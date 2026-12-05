@@ -9,14 +9,23 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { SpaceObjectSummary, ConjunctionEvent } from '../../types/orbital';
 import { formatCoordinates } from '../../utils/formatters';
-import { latLonRadiusToCartesian, trueScaleRadius } from '../../utils/solarPosition';
+import { latLonRadiusToCartesian } from '../../utils/solarPosition';
+import { subscribeFrame } from '../../utils/frameLoop';
+import { loadCachedTexture } from '../../utils/textureCache';
 import {
-  ATMOSPHERE_FRAGMENT_SHADER,
+  SUN_DIR_VIEW,
+  EARTH_SURFACE_VERTEX_SHADER,
+  EARTH_SURFACE_FRAGMENT_SHADER,
+  NIGHT_BLOOM_VERTEX_SHADER,
+  NIGHT_BLOOM_FRAGMENT_SHADER,
+  CLOUD_LAYER_VERTEX_SHADER,
+  CLOUD_LAYER_FRAGMENT_SHADER,
   ATMOSPHERE_VERTEX_SHADER,
-  ORBIT_LINE_FRAGMENT_SHADER,
+  ATMOSPHERE_FRAGMENT_SHADER,
   ORBIT_LINE_VERTEX_SHADER,
-  createMarkerGlowTexture,
-  createRingTexture,
+  ORBIT_LINE_FRAGMENT_SHADER,
+  createMarkerDotTexture,
+  createSelectedGoldGlowTexture,
 } from './earthShaders';
 
 export interface Globe3DViewHandle {
@@ -38,26 +47,16 @@ interface Globe3DViewProps {
   showOrbits?: boolean;
   showDebris?: boolean;
   autoRotate?: boolean;
-  /** Middle-column transparent hit-area element used for drag/zoom & camera centering */
-  hitAreaRef?: React.RefObject<HTMLDivElement | null>;
-  /** Fires whenever zoom limits change so +/- controls can reflect boundaries */
+  interactive?: boolean;
   onZoomLimitsChange?: (limits: GlobeZoomLimits) => void;
   className?: string;
 }
 
-interface PulseRingEntry {
-  sprite: THREE.Sprite;
-  material: THREE.SpriteMaterial;
-  phase: number;
-}
-
 interface SharedSpriteTextures {
-  satGlow: THREE.CanvasTexture;
+  satDot: THREE.CanvasTexture;
   selectedGlow: THREE.CanvasTexture;
-  debrisGlow: THREE.CanvasTexture;
-  hazardGlow: THREE.CanvasTexture;
-  selectedRing: THREE.CanvasTexture;
-  hazardRing: THREE.CanvasTexture;
+  debrisDot: THREE.CanvasTexture;
+  hazardDot: THREE.CanvasTexture;
 }
 
 interface ZoomBounds {
@@ -66,94 +65,70 @@ interface ZoomBounds {
   defaultDistance: number;
 }
 
+interface AnimatedOrbitSat {
+  sprite: THREE.Sprite;
+  points: THREE.Vector3[];
+  phase: number;
+  speed: number;
+}
+
+function computeScrollProgress(): number {
+  if (typeof window === 'undefined') return 0;
+  const vh = Math.max(1, window.innerHeight);
+  const clamped = Math.max(0, Math.min(1, window.scrollY / vh));
+  const t = Math.max(0, Math.min(1, clamped / 0.9));
+  return t * t * (3 - 2 * t);
+}
+
 const EARTH_RADIUS = 1.0;
-const CLOUDS_RADIUS = EARTH_RADIUS * 1.01;
-const ATMOSPHERE_RADIUS = EARTH_RADIUS * 1.04;
-const MIN_OVERLAY_RADIUS = CLOUDS_RADIUS + 0.015;
-const EARTH_SEGMENTS = 96;
-const OVERLAY_SPHERE_SEGMENTS = 64;
-const CAMERA_FOV_DEG = 40;
+const NIGHT_BLOOM_RADIUS = EARTH_RADIUS * 1.002;
+const CLOUDS_RADIUS = EARTH_RADIUS * 1.012;
+const ATMOSPHERE_RADIUS = EARTH_RADIUS * 1.025;
+const MIN_OVERLAY_RADIUS = CLOUDS_RADIUS + 0.025;
+const EARTH_SEGMENTS = 128;
+const OVERLAY_SPHERE_SEGMENTS = 128;
+const CAMERA_FOV_DEG = 38;
 
-// Earth rotates +0.0005 rad/frame, clouds +0.0007 rad/frame (normalized to 60 fps)
-const EARTH_ROT_RAD_PER_FRAME = 0.0005;
-const CLOUD_ROT_RAD_PER_FRAME = 0.0007;
-
-// Initial orientation: Africa & Indian Ocean facing camera (+38 deg E longitude)
-const INITIAL_EARTH_ROT_Y = -((38 + 90) * Math.PI) / 180;
+const EARTH_ROT_RAD_PER_SEC = (Math.PI * 2) / 600;
+const CLOUD_ROT_RAD_PER_SEC = EARTH_ROT_RAD_PER_SEC * 1.1;
+const INITIAL_EARTH_ROT_Y = -((58 + 90) * Math.PI) / 180;
 
 const REMOTE_DAY_FALLBACK = 'https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg';
-const REMOTE_BUMP_FALLBACK = 'https://unpkg.com/three-globe/example/img/earth-topology.png';
 const REMOTE_WATER_FALLBACK = 'https://unpkg.com/three-globe/example/img/earth-water.png';
 
-function configureTexture(
-  tex: THREE.Texture,
-  maxAnisotropy: number,
-  isColorMap: boolean
-): THREE.Texture {
-  tex.colorSpace = isColorMap ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  tex.anisotropy = maxAnisotropy;
-  tex.generateMipmaps = true;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function loadTextureWithFallback(
-  loader: THREE.TextureLoader,
-  urls: string[],
-  maxAnisotropy: number,
-  isColorMap: boolean
-): Promise<{ texture: THREE.Texture; url: string }> {
-  return new Promise((resolve, reject) => {
-    const attempt = (index: number) => {
-      if (index >= urls.length) {
-        reject(new Error('All texture sources failed'));
-        return;
-      }
-      const url = urls[index];
-      loader.load(
-        url,
-        (tex) => resolve({ texture: configureTexture(tex, maxAnisotropy, isColorMap), url }),
-        undefined,
-        () => attempt(index + 1)
-      );
-    };
-    attempt(0);
-  });
-}
+const SUPPLEMENTAL_ORBITS: readonly {
+  lat: number;
+  lon: number;
+  inc: number;
+  radius: number;
+  opacity: number;
+}[] = [
+  { lat: 18, lon: 42, inc: 53.2, radius: 1.09, opacity: 0.22 },
+  { lat: -24, lon: 112, inc: 97.6, radius: 1.13, opacity: 0.2 },
+  { lat: 36, lon: -65, inc: 41.5, radius: 1.16, opacity: 0.18 },
+  { lat: -12, lon: 18, inc: 74.0, radius: 1.19, opacity: 0.24 },
+  { lat: 52, lon: 155, inc: 64.8, radius: 1.22, opacity: 0.17 },
+  { lat: -40, lon: -130, inc: 82.3, radius: 1.25, opacity: 0.21 },
+  { lat: 8, lon: 84, inc: 28.5, radius: 1.28, opacity: 0.16 },
+  { lat: 62, lon: -18, inc: 98.1, radius: 1.31, opacity: 0.2 },
+  { lat: -28, lon: 62, inc: 51.6, radius: 1.33, opacity: 0.18 },
+  { lat: 24, lon: -102, inc: 86.4, radius: 1.35, opacity: 0.15 },
+];
 
 function computeZoomBounds(width: number, height: number): ZoomBounds {
   const fovRad = (CAMERA_FOV_DEG * Math.PI) / 180;
   const halfFov = fovRad / 2;
-  const aspect = Math.max(0.22, width / Math.max(height, 1));
+  const aspect = Math.max(0.25, width / Math.max(height, 1));
   const tanV = Math.tan(halfFov);
-  // Constrain by vertical section height on desktop and also keep inside viewport width on portrait mobile
-  const effTan = Math.min(tanV, tanV * aspect * 1.02);
+  const effTan = Math.min(tanV, tanV * aspect * 1.05);
 
-  // Exact perspective distance where sphere diameter = fraction * viewport dimension
   const distForFraction = (fraction: number) =>
     EARTH_RADIUS * Math.sqrt(1 + 1 / Math.pow(fraction * effTan, 2));
 
-  // Min distance: globe diameter ≈ 90% of section height, capped so it is never bigger than the visible viewport
-  const visibleViewportH =
-    typeof window !== 'undefined' ? Math.max(320, window.innerHeight - 76) : height;
-  const maxDiameterPx = Math.min(height * 0.9, visibleViewportH * 0.9);
-  const maxFraction = Math.max(0.55, Math.min(0.9, maxDiameterPx / Math.max(height, 1)));
-  const minDistance = distForFraction(maxFraction);
-
-  // Max distance: globe diameter ≈ 35% of section height
-  const maxDistance = distForFraction(0.35);
-
-  // Default view: globe diameter ≈ 55–65% of section height (~60%)
-  const formulaBase = (EARTH_RADIUS / Math.sin(halfFov)) * 1.35;
-  const targetSixty = distForFraction(0.58);
-  const defaultDistance = Math.min(
-    maxDistance,
-    Math.max(minDistance * 1.22, Math.max(formulaBase, targetSixty))
-  );
+  const isMobile = width < 768;
+  const minDistance = distForFraction(isMobile ? 0.56 : 0.92);
+  const maxDistance = distForFraction(0.36);
+  const defaultDistance = distForFraction(isMobile ? 0.44 : 0.74);
 
   return { minDistance, maxDistance, defaultDistance };
 }
@@ -210,7 +185,9 @@ function disposeGroupChildren(group: THREE.Group): void {
   }
 }
 
-export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
+let activeRendererCount = 0;
+
+const Globe3DViewBase = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
   (
     {
       objects,
@@ -220,29 +197,30 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
       showOrbits = true,
       showDebris = true,
       autoRotate = true,
-      hitAreaRef,
+      interactive = true,
       onZoomLimitsChange,
       className = '',
     },
     ref
   ) => {
     const mountRef = useRef<HTMLDivElement>(null);
+    const hitLayerRef = useRef<HTMLDivElement>(null);
     const [hoveredObject, setHoveredObject] = useState<SpaceObjectSummary | null>(null);
     const [webglUnavailable, setWebglUnavailable] = useState<boolean>(false);
+    const [earthLoaded, setEarthLoaded] = useState<boolean>(false);
 
-    // Persistent refs for Three.js objects across prop updates
     const objectsGroupRef = useRef<THREE.Group | null>(null);
     const orbitsGroupRef = useRef<THREE.Group | null>(null);
     const hazardsGroupRef = useRef<THREE.Group | null>(null);
-    const pulseRingsRef = useRef<PulseRingEntry[]>([]);
+    const ambientOrbitSatsRef = useRef<AnimatedOrbitSat[]>([]);
     const spriteTexturesRef = useRef<SharedSpriteTextures | null>(null);
+    const orbitDimUniformRef = useRef<{ value: number }>({ value: 1.0 });
 
-    // Smooth camera zoom refs
-    const targetDistanceRef = useRef<number>(4.6);
+    const targetDistanceRef = useRef<number>(3.3);
     const zoomBoundsRef = useRef<ZoomBounds>({
-      minDistance: 3.2,
-      maxDistance: 7.9,
-      defaultDistance: 4.6,
+      minDistance: 2.8,
+      maxDistance: 6.2,
+      defaultDistance: 3.3,
     });
     const lastLimitsRef = useRef<GlobeZoomLimits>({ atMin: false, atMax: false });
 
@@ -280,20 +258,16 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
     };
 
     useImperativeHandle(ref, () => ({
-      zoomIn: () => {
-        setTargetZoomDistance(targetDistanceRef.current * 0.8);
-      },
-      zoomOut: () => {
-        setTargetZoomDistance(targetDistanceRef.current * 1.25);
-      },
-      resetZoom: () => {
-        setTargetZoomDistance(zoomBoundsRef.current.defaultDistance);
-      },
+      zoomIn: () => setTargetZoomDistance(targetDistanceRef.current * 0.85),
+      zoomOut: () => setTargetZoomDistance(targetDistanceRef.current * 1.18),
+      resetZoom: () => setTargetZoomDistance(zoomBoundsRef.current.defaultDistance),
     }));
 
+    // Single persistent WebGL scene & renderer initialized ONCE ([] dependencies)
     useEffect(() => {
       const container = mountRef.current;
-      if (!container) return;
+      const interactionEl = hitLayerRef.current;
+      if (!container || !interactionEl) return;
 
       let disposed = false;
 
@@ -304,7 +278,6 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
       };
       motionQuery.addEventListener?.('change', handleMotionChange);
 
-      // 1. Transparent WebGLRenderer (no clear color fill, sRGB output)
       let renderer: THREE.WebGLRenderer;
       try {
         renderer = new THREE.WebGLRenderer({
@@ -318,18 +291,19 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
         return;
       }
 
-      const initRect = container.getBoundingClientRect();
-      const initW = Math.max(1, initRect.width || window.innerWidth);
-      const initH = Math.max(1, initRect.height || window.innerHeight);
+      activeRendererCount += 1;
+      console.info(`[Globe3DView] WebGLRenderer ready (active contexts: ${activeRendererCount})`);
+
+      const initW = Math.max(1, window.innerWidth);
+      const initH = Math.max(1, window.innerHeight);
 
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(initW, initH, false);
       renderer.setClearColor(0x000000, 0);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.0;
+      renderer.toneMappingExposure = 0.85;
 
-      // Full-section transparent canvas (pointer-events: none so surrounding UI stays clickable)
       const canvas = renderer.domElement;
       canvas.style.position = 'absolute';
       canvas.style.inset = '0';
@@ -348,56 +322,101 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
       };
       canvas.addEventListener('webglcontextlost', handleContextLost, false);
 
-      // 2. Scene (strictly transparent — no scene.background) & Camera
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEG, initW / initH, 0.05, 100);
 
-      // 3. Natural NASA Blue Marble Lighting: front-left sun + soft ambient so shadow side isn't pure black
-      const sunDirection = new THREE.Vector3(-4.2, 1.8, 6.2).normalize();
-      const sunLight = new THREE.DirectionalLight(0xffffff, 2.2);
-      sunLight.position.copy(sunDirection).multiplyScalar(10);
+      // Expose read-only memory stats for diagnostics/verification
+      (window as unknown as Record<string, unknown>).__ASTRAVIGIL_WEBGL_STATS__ = () => ({
+        rendererCount: activeRendererCount,
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+      });
+
+      const sunDirWorld = SUN_DIR_VIEW.clone();
+
+      const sunLight = new THREE.DirectionalLight(0xffd9a0, 1.2);
+      sunLight.position.copy(sunDirWorld).multiplyScalar(10);
       scene.add(sunLight);
 
-      const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.15);
+      const ambientLight = new THREE.AmbientLight(0x2a2530, 0.05);
       scene.add(ambientLight);
 
-      // 4. Earth Group (holds Earth + Earth-fixed satellites/orbits/hazards) oriented to Africa & Indian Ocean
       const earthGroup = new THREE.Group();
       earthGroup.rotation.y = INITIAL_EARTH_ROT_Y;
       scene.add(earthGroup);
 
-      // Earth Sphere (96x96 segments, MeshPhongMaterial with shininess 15 & matte land / ocean specular)
       const earthGeo = new THREE.SphereGeometry(EARTH_RADIUS, EARTH_SEGMENTS, EARTH_SEGMENTS);
-      const earthMat = new THREE.MeshPhongMaterial({
-        color: new THREE.Color(0x1b4d89), // gentle oceanic base while Blue Marble loads
-        specular: new THREE.Color('#333333'),
-        shininess: 15,
+      const earthMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uDayMap: { value: null },
+          uNightMap: { value: null },
+          uWaterMap: { value: null },
+          uNormalMap: { value: null },
+          uCloudMap: { value: null },
+          uSunDir: { value: sunDirWorld },
+          uHasDayMap: { value: 0 },
+          uHasNightMap: { value: 0 },
+          uHasWaterMap: { value: 0 },
+          uHasNormalMap: { value: 0 },
+          uHasCloudMap: { value: 0 },
+          uCloudOffsetU: { value: 0 },
+          uBumpScale: { value: 0.03 },
+          uCityLightScale: { value: 1.0 },
+        },
+        vertexShader: EARTH_SURFACE_VERTEX_SHADER,
+        fragmentShader: EARTH_SURFACE_FRAGMENT_SHADER,
       });
       const earthMesh = new THREE.Mesh(earthGeo, earthMat);
       earthMesh.renderOrder = 0;
       earthGroup.add(earthMesh);
 
-      // 5. Cloud Layer (r = 1.01, 64x64 segments, transparent alpha, drifts faster than Earth)
+      const nightBloomGeo = new THREE.SphereGeometry(
+        NIGHT_BLOOM_RADIUS,
+        OVERLAY_SPHERE_SEGMENTS,
+        OVERLAY_SPHERE_SEGMENTS
+      );
+      const nightBloomMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uNightMap: { value: null },
+          uCloudMap: { value: null },
+          uHasCloudMap: { value: 0 },
+          uCloudOffsetU: { value: 0 },
+          uSunDir: { value: sunDirWorld },
+          uCityLightScale: { value: 1.0 },
+        },
+        vertexShader: NIGHT_BLOOM_VERTEX_SHADER,
+        fragmentShader: NIGHT_BLOOM_FRAGMENT_SHADER,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const nightBloomMesh = new THREE.Mesh(nightBloomGeo, nightBloomMat);
+      nightBloomMesh.visible = false;
+      nightBloomMesh.renderOrder = 1;
+      earthGroup.add(nightBloomMesh);
+
       const cloudsGeo = new THREE.SphereGeometry(
         CLOUDS_RADIUS,
         OVERLAY_SPHERE_SEGMENTS,
         OVERLAY_SPHERE_SEGMENTS
       );
-      const cloudsMat = new THREE.MeshPhongMaterial({
-        color: 0xffffff,
-        specular: new THREE.Color(0x000000),
-        shininess: 0,
+      const cloudsMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uCloudMap: { value: null },
+          uHasCloudMap: { value: 0 },
+          uSunDir: { value: sunDirWorld },
+        },
+        vertexShader: CLOUD_LAYER_VERTEX_SHADER,
+        fragmentShader: CLOUD_LAYER_FRAGMENT_SHADER,
         transparent: true,
-        opacity: 0.85,
         depthWrite: false,
       });
       const cloudsMesh = new THREE.Mesh(cloudsGeo, cloudsMat);
       cloudsMesh.rotation.y = INITIAL_EARTH_ROT_Y;
-      cloudsMesh.visible = false;
-      cloudsMesh.renderOrder = 1;
+      cloudsMesh.visible = true;
+      cloudsMesh.renderOrder = 2;
       scene.add(cloudsMesh);
 
-      // 6. Single Thin Fresnel Atmosphere Glow (r = 1.04, 64x64, BackSide, AdditiveBlending, #5fb4ff)
       const atmoGeo = new THREE.SphereGeometry(
         ATMOSPHERE_RADIUS,
         OVERLAY_SPHERE_SEGMENTS,
@@ -405,7 +424,7 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
       );
       const atmoMat = new THREE.ShaderMaterial({
         uniforms: {
-          uSunDir: { value: sunDirection },
+          uSunDir: { value: sunDirWorld },
         },
         vertexShader: ATMOSPHERE_VERTEX_SHADER,
         fragmentShader: ATMOSPHERE_FRAGMENT_SHADER,
@@ -415,17 +434,14 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
         depthWrite: false,
       });
       const atmoMesh = new THREE.Mesh(atmoGeo, atmoMat);
-      atmoMesh.renderOrder = 2;
+      atmoMesh.renderOrder = 3;
       scene.add(atmoMesh);
 
-      // 7. Shared Compact Sprite Textures & Earth-Fixed Overlay Groups (rendered above cloud layer)
       const spriteTextures: SharedSpriteTextures = {
-        satGlow: createMarkerGlowTexture('#22d3ee', 'rgba(6, 182, 212, 0.42)'),
-        selectedGlow: createMarkerGlowTexture('#67e8f9', 'rgba(34, 211, 238, 0.58)'),
-        debrisGlow: createMarkerGlowTexture('#fbbf24', 'rgba(245, 158, 11, 0.42)'),
-        hazardGlow: createMarkerGlowTexture('#fb7185', 'rgba(244, 63, 94, 0.52)'),
-        selectedRing: createRingTexture('#67e8f9', 'rgba(34, 211, 238, 0.85)'),
-        hazardRing: createRingTexture('#f43f5e', 'rgba(244, 63, 94, 0.85)'),
+        satDot: createMarkerDotTexture('#E6B866'),
+        selectedGlow: createSelectedGoldGlowTexture(),
+        debrisDot: createMarkerDotTexture('#D9694F'),
+        hazardDot: createMarkerDotTexture('#D9694F'),
       };
       spriteTexturesRef.current = spriteTextures;
 
@@ -439,45 +455,30 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
       objectsGroupRef.current = objectsGroup;
       hazardsGroupRef.current = hazardsGroup;
 
-      // 8. OrbitControls attached to middle-column hit-area (damping 0.08, no pan, custom scroll-safe zoom)
-      const interactionEl = hitAreaRef?.current || container;
       const controls = new OrbitControls(camera, interactionEl);
       controls.enableDamping = true;
       controls.dampingFactor = 0.08;
       controls.enablePan = false;
-      controls.enableZoom = false; // Handled below so page scroll is never hijacked
-      controls.rotateSpeed = 0.55;
+      controls.enableZoom = false;
+      controls.rotateSpeed = 0.5;
       controls.target.set(0, 0, 0);
 
-      // 9. Layout, Camera ViewOffset Centering & Dynamic Zoom Bounds (recomputed on ResizeObserver)
       let cameraInitialized = false;
 
-      const syncCameraAndSize = () => {
+      const applyWindowResize = () => {
         if (disposed) return;
-        const rect = container.getBoundingClientRect();
-        const w = Math.max(1, rect.width);
-        const h = Math.max(1, rect.height);
+        const w = Math.max(1, window.innerWidth);
+        const h = Math.max(1, window.innerHeight);
 
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
 
-        const hitEl = hitAreaRef?.current;
-        if (hitEl) {
-          const hitRect = hitEl.getBoundingClientRect();
-          if (hitRect.width > 0 && hitRect.height > 0) {
-            const canvasCenterX = rect.left + w / 2;
-            const canvasCenterY = rect.top + h / 2;
-            const hitCenterX = hitRect.left + hitRect.width / 2;
-            const hitCenterY = hitRect.top + hitRect.height / 2;
-            const offsetX = hitCenterX - canvasCenterX;
-            const offsetY = hitCenterY - canvasCenterY;
-            camera.setViewOffset(w, h, -offsetX, -offsetY, w, h);
-          } else {
-            camera.clearViewOffset();
-          }
+        const isMob = w < 768;
+        if (isMob) {
+          camera.setViewOffset(w, h, 0, -h * 0.11, w, h);
         } else {
-          camera.clearViewOffset();
+          camera.setViewOffset(w, h, -w * 0.24, -h * 0.04, w, h);
         }
         camera.updateProjectionMatrix();
 
@@ -490,17 +491,19 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
         if (!cameraInitialized) {
           cameraInitialized = true;
           targetDistanceRef.current = nextBounds.defaultDistance;
-          // Position slightly south of equator (-12 deg) so Africa, Indian Ocean & Antarctica match Blue Marble
           camera.position.set(
             0,
-            -0.21 * nextBounds.defaultDistance,
-            0.978 * nextBounds.defaultDistance
+            -0.16 * nextBounds.defaultDistance,
+            0.987 * nextBounds.defaultDistance
           );
           camera.lookAt(0, 0, 0);
           controls.update();
         } else {
           const span = Math.max(0.001, prevBounds.maxDistance - prevBounds.minDistance);
-          const ratio = Math.max(0, Math.min(1, (targetDistanceRef.current - prevBounds.minDistance) / span));
+          const ratio = Math.max(
+            0,
+            Math.min(1, (targetDistanceRef.current - prevBounds.minDistance) / span)
+          );
           const nextDist =
             nextBounds.minDistance + ratio * (nextBounds.maxDistance - nextBounds.minDistance);
           targetDistanceRef.current = nextDist;
@@ -508,11 +511,23 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
         }
 
         emitZoomLimits(targetDistanceRef.current, nextBounds);
+
+        // Immediately re-render after resize so the buffer never blanks
+        sunDirWorld.copy(SUN_DIR_VIEW).applyQuaternion(camera.quaternion).normalize();
+        sunLight.position.copy(sunDirWorld).multiplyScalar(10);
+        renderer.render(scene, camera);
       };
 
-      syncCameraAndSize();
+      applyWindowResize();
 
-      // 10. Load Self-Hosted NASA Blue Marble, Relief, Water Specular & Cloud Textures (with full anisotropy)
+      // Debounced 150ms window resize only (zero ResizeObserver on content containers)
+      let resizeTimer = 0;
+      const onWindowResize = () => {
+        if (resizeTimer) window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(applyWindowResize, 150);
+      };
+      window.addEventListener('resize', onWindowResize, { passive: true });
+
       const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
       const isMobile =
         window.innerWidth < 768 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
@@ -522,77 +537,78 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
         ? ['/textures/earth-day.jpg', '/textures/earth_day_2048.jpg', REMOTE_DAY_FALLBACK]
         : ['/textures/earth_day_2048.jpg', '/textures/earth-day.jpg', REMOTE_DAY_FALLBACK];
 
-      const managedTextures: THREE.Texture[] = [];
-      const loader = new THREE.TextureLoader();
-      loader.setCrossOrigin('anonymous');
+      const fallbackRevealTimer = window.setTimeout(() => {
+        if (!disposed) setEarthLoaded(true);
+      }, 450);
 
-      loadTextureWithFallback(loader, dayCandidates, maxAnisotropy, true)
-        .then(({ texture }) => {
-          if (disposed) {
-            texture.dispose();
-            return;
-          }
-          managedTextures.push(texture);
-          earthMat.color.setHex(0xffffff);
-          earthMat.map = texture;
-          earthMat.needsUpdate = true;
+      // Module-cached textures: loaded once per session and never disposed during toggles/nav
+      loadCachedTexture(dayCandidates, maxAnisotropy, true)
+        .then((texture) => {
+          if (disposed) return;
+          earthMat.uniforms.uDayMap.value = texture;
+          earthMat.uniforms.uHasDayMap.value = 1;
+          setEarthLoaded(true);
         })
-        .catch(() => {});
+        .catch((err) => {
+          console.warn('[Globe3DView] Earth day texture unavailable:', err);
+          if (!disposed) setEarthLoaded(true);
+        });
 
-      loadTextureWithFallback(
-        loader,
-        ['/textures/earth-water.jpg', '/textures/earth_specular_2048.jpg', REMOTE_WATER_FALLBACK],
+      loadCachedTexture(['/textures/earth_night_2048.jpg'], maxAnisotropy, true)
+        .then((texture) => {
+          if (disposed) return;
+          earthMat.uniforms.uNightMap.value = texture;
+          earthMat.uniforms.uHasNightMap.value = 1;
+          nightBloomMat.uniforms.uNightMap.value = texture;
+          nightBloomMesh.visible = true;
+        })
+        .catch((err) => {
+          nightBloomMesh.visible = false;
+          console.warn('[Globe3DView] Earth night-lights texture unavailable:', err);
+        });
+
+      loadCachedTexture(
+        ['/textures/earth_specular_2048.jpg', '/textures/earth-water.jpg', REMOTE_WATER_FALLBACK],
         maxAnisotropy,
         false
       )
-        .then(({ texture }) => {
-          if (disposed) {
-            texture.dispose();
-            return;
-          }
-          managedTextures.push(texture);
-          earthMat.specularMap = texture;
-          earthMat.needsUpdate = true;
+        .then((texture) => {
+          if (disposed) return;
+          earthMat.uniforms.uWaterMap.value = texture;
+          earthMat.uniforms.uHasWaterMap.value = 1;
         })
-        .catch(() => {});
+        .catch((err) => {
+          console.warn('[Globe3DView] Earth water mask texture unavailable:', err);
+        });
 
-      loadTextureWithFallback(
-        loader,
-        ['/textures/earth_normal_2048.jpg', REMOTE_BUMP_FALLBACK],
-        maxAnisotropy,
-        false
-      )
-        .then(({ texture, url }) => {
-          if (disposed) {
-            texture.dispose();
-            return;
-          }
-          managedTextures.push(texture);
-          if (url.includes('normal')) {
-            earthMat.normalMap = texture;
-            earthMat.normalScale = new THREE.Vector2(0.32, 0.32);
-          } else {
-            earthMat.bumpMap = texture;
-            earthMat.bumpScale = 0.03;
-          }
-          earthMat.needsUpdate = true;
+      loadCachedTexture(['/textures/earth_normal_2048.jpg'], maxAnisotropy, false)
+        .then((texture) => {
+          if (disposed) return;
+          earthMat.uniforms.uNormalMap.value = texture;
+          earthMat.uniforms.uHasNormalMap.value = 1;
         })
-        .catch(() => {});
+        .catch((err) => {
+          console.warn('[Globe3DView] Earth normal/topography texture unavailable:', err);
+        });
 
-      loadTextureWithFallback(loader, ['/textures/earth_clouds_1024.png'], maxAnisotropy, true)
-        .then(({ texture }) => {
-          if (disposed) {
-            texture.dispose();
-            return;
-          }
-          managedTextures.push(texture);
-          cloudsMat.map = texture;
-          cloudsMat.needsUpdate = true;
+      loadCachedTexture(['/textures/earth_clouds_4096.png'], maxAnisotropy, false)
+        .then((texture) => {
+          if (disposed) return;
+          cloudsMat.uniforms.uCloudMap.value = texture;
+          cloudsMat.uniforms.uHasCloudMap.value = 1;
+          earthMat.uniforms.uCloudMap.value = texture;
+          earthMat.uniforms.uHasCloudMap.value = 1;
+          nightBloomMat.uniforms.uCloudMap.value = texture;
+          nightBloomMat.uniforms.uHasCloudMap.value = 1;
           cloudsMesh.visible = true;
         })
-        .catch(() => {});
+        .catch((err) => {
+          console.warn(
+            '[Globe3DView] Cloud texture failed to load; using 5-octave procedural fallback:',
+            err
+          );
+        });
 
-      // 11. Scroll-Safe Wheel Zoom + Pointer Picking on Middle-Column Hit Area
       let globeActiveForWheel = false;
       let pointerDownX = 0;
       let pointerDownY = 0;
@@ -654,7 +670,6 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
         }
       };
 
-      // Only wheel-zoom when Ctrl/Cmd is held OR user clicked the globe; never hijack normal page scroll
       const onWheel = (e: WheelEvent) => {
         if (!(e.ctrlKey || e.metaKey || globeActiveForWheel)) {
           return;
@@ -672,37 +687,68 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
       interactionEl.addEventListener('wheel', onWheel, { passive: false });
       document.addEventListener('pointerdown', onDocumentPointerDown);
 
-      // 12. Animation Loop (pauses when tab hidden or section off-screen)
-      let rafId: number | null = null;
-      let isInViewport = true;
-      let lastTimestamp = performance.now();
-      let elapsedSec = 0;
+      let pSmooth = computeScrollProgress();
+      let lastAppliedOpacity = -1;
 
-      const animate = (now: number) => {
-        if (disposed || document.hidden || !isInViewport) {
-          rafId = null;
-          return;
+      // Always running single shared RAF loop (never pauses or hides on non-Overview pages)
+      const unsubscribeFrame = subscribeFrame((_now, dtSec) => {
+        if (disposed) return;
+
+        // Smooth continuous page-state interpolation: 0 (Overview) -> 1 (other sections)
+        const pTarget = computeScrollProgress();
+        if (prefersReducedMotionRef.current) {
+          pSmooth = pTarget;
+        } else {
+          const lerpRate = 1 - Math.exp(-dtSec * 5.0);
+          pSmooth += (pTarget - pSmooth) * lerpRate;
         }
-        rafId = requestAnimationFrame(animate);
 
-        const dtSec = Math.min((now - lastTimestamp) / 1000, 0.1);
-        lastTimestamp = now;
-        elapsedSec += dtSec;
+        const nextOpacity = 1.0 - 0.7 * pSmooth;
+        if (Math.abs(nextOpacity - lastAppliedOpacity) > 0.001) {
+          lastAppliedOpacity = nextOpacity;
+          canvas.style.opacity = nextOpacity.toFixed(4);
+        }
 
-        const frameScale = dtSec * 60;
+        const planetScale = 1.0 + 0.12 * pSmooth;
+        const shiftX = 0.24 * pSmooth;
+        const shiftY = -0.14 * pSmooth;
 
-        // Earth +0.0005 rad/frame & clouds +0.0007 rad/frame when Auto-Rotate is enabled
-        if (!prefersReducedMotionRef.current) {
-          if (autoRotateRef.current) {
-            earthGroup.rotation.y += EARTH_ROT_RAD_PER_FRAME * frameScale;
-            cloudsMesh.rotation.y += CLOUD_ROT_RAD_PER_FRAME * frameScale;
-          } else {
-            // Subtle living cloud drift even when Earth auto-rotation is paused
-            cloudsMesh.rotation.y += (CLOUD_ROT_RAD_PER_FRAME - EARTH_ROT_RAD_PER_FRAME) * frameScale;
+        earthGroup.scale.setScalar(planetScale);
+        cloudsMesh.scale.setScalar(planetScale);
+        atmoMesh.scale.setScalar(planetScale);
+
+        earthGroup.position.set(shiftX, shiftY, 0);
+        cloudsMesh.position.set(shiftX, shiftY, 0);
+        atmoMesh.position.set(shiftX, shiftY, 0);
+
+        const dimFactor = 1.0 - 0.4 * pSmooth;
+        earthMat.uniforms.uCityLightScale.value = dimFactor;
+        nightBloomMat.uniforms.uCityLightScale.value = dimFactor;
+        orbitDimUniformRef.current.value = dimFactor;
+
+        if (!prefersReducedMotionRef.current && autoRotateRef.current) {
+          earthGroup.rotation.y += EARTH_ROT_RAD_PER_SEC * dtSec;
+          cloudsMesh.rotation.y += CLOUD_ROT_RAD_PER_SEC * dtSec;
+          const relativeCloudOffsetU = (cloudsMesh.rotation.y - earthGroup.rotation.y) / (Math.PI * 2);
+          earthMat.uniforms.uCloudOffsetU.value = relativeCloudOffsetU;
+          nightBloomMat.uniforms.uCloudOffsetU.value = relativeCloudOffsetU;
+
+          const sats = ambientOrbitSatsRef.current;
+          for (let i = 0; i < sats.length; i++) {
+            const sat = sats[i];
+            if (sat.points.length < 2) continue;
+            const rawPhase = sat.phase + sat.speed * dtSec;
+            sat.phase = ((rawPhase % 1) + 1) % 1;
+            const maxIdx = sat.points.length - 1;
+            const idxF = sat.phase * maxIdx;
+            const idx0 = Math.max(0, Math.min(maxIdx, Math.floor(idxF)));
+            const idx1 = (idx0 + 1) % sat.points.length;
+            const frac = idxF - idx0;
+            sat.sprite.position.lerpVectors(sat.points[idx0], sat.points[idx1], frac);
+            sat.sprite.material.opacity = 0.78 * dimFactor;
           }
         }
 
-        // Smoothly lerp camera distance toward targetDistance (for +/- buttons & wheel zoom)
         controls.update();
         const currentDist = camera.position.length();
         const targetDist = targetDistanceRef.current;
@@ -712,80 +758,21 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
           camera.position.setLength(nextDist);
         }
 
-        // Compact pulsing close-approach halos (~50% tighter than previous build)
-        const rings = pulseRingsRef.current;
-        if (rings.length > 0 && !prefersReducedMotionRef.current) {
-          for (let i = 0; i < rings.length; i++) {
-            const entry = rings[i];
-            const cycle = (elapsedSec * 0.72 + entry.phase) % 1.0;
-            const s = 0.021 + cycle * 0.034;
-            entry.sprite.scale.set(s, s, 1);
-            entry.material.opacity = (1.0 - cycle) * 0.78;
-          }
-        }
+        sunDirWorld.copy(SUN_DIR_VIEW).applyQuaternion(camera.quaternion).normalize();
+        sunLight.position.copy(sunDirWorld).multiplyScalar(10);
 
         renderer.render(scene, camera);
-      };
-
-      const startLoop = () => {
-        if (disposed || document.hidden || !isInViewport || rafId !== null) return;
-        lastTimestamp = performance.now();
-        rafId = requestAnimationFrame(animate);
-      };
-
-      const stopLoop = () => {
-        if (rafId !== null) {
-          cancelAnimationFrame(rafId);
-          rafId = null;
-        }
-      };
-
-      const handleVisibilityChange = () => {
-        if (document.hidden) {
-          stopLoop();
-        } else {
-          startLoop();
-        }
-      };
-      document.addEventListener('visibilitychange', handleVisibilityChange);
-
-      const intersectionObserver =
-        typeof IntersectionObserver !== 'undefined'
-          ? new IntersectionObserver(
-              (entries) => {
-                const visible = entries.some((entry) => entry.isIntersecting);
-                isInViewport = visible;
-                if (visible) {
-                  startLoop();
-                } else {
-                  stopLoop();
-                  globeActiveForWheel = false;
-                }
-              },
-              { threshold: 0.02 }
-            )
-          : null;
-      intersectionObserver?.observe(container);
-
-      startLoop();
-
-      // 13. ResizeObserver on full section & middle hit area
-      const resizeObserver = new ResizeObserver(syncCameraAndSize);
-      resizeObserver.observe(container);
-      if (hitAreaRef?.current && hitAreaRef.current !== container) {
-        resizeObserver.observe(hitAreaRef.current);
-      }
-      window.addEventListener('resize', syncCameraAndSize);
+      });
 
       return () => {
         disposed = true;
-        if (rafId !== null) cancelAnimationFrame(rafId);
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
+        activeRendererCount = Math.max(0, activeRendererCount - 1);
+        unsubscribeFrame();
+        window.clearTimeout(fallbackRevealTimer);
+        if (resizeTimer) window.clearTimeout(resizeTimer);
+        window.removeEventListener('resize', onWindowResize);
         document.removeEventListener('pointerdown', onDocumentPointerDown);
-        intersectionObserver?.disconnect();
         motionQuery.removeEventListener?.('change', handleMotionChange);
-        resizeObserver.disconnect();
-        window.removeEventListener('resize', syncCameraAndSize);
 
         interactionEl.removeEventListener('pointerdown', onPointerDown);
         interactionEl.removeEventListener('pointermove', onPointerMove);
@@ -798,16 +785,16 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
         disposeGroupChildren(objectsGroup);
         disposeGroupChildren(orbitsGroup);
         disposeGroupChildren(hazardsGroup);
-        pulseRingsRef.current = [];
 
         earthGeo.dispose();
         earthMat.dispose();
+        nightBloomGeo.dispose();
+        nightBloomMat.dispose();
         cloudsGeo.dispose();
         cloudsMat.dispose();
         atmoGeo.dispose();
         atmoMat.dispose();
 
-        managedTextures.forEach((t) => t.dispose());
         Object.values(spriteTextures).forEach((t) => t.dispose());
         spriteTexturesRef.current = null;
 
@@ -816,9 +803,9 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
         }
         renderer.dispose();
       };
-    }, [hitAreaRef]);
+    }, []);
 
-    // Sync satellite/debris markers (~50% smaller glows) & orbit lines strictly above cloud layer
+    // Sync orbit curves & satellite dots (lightweight updates without touching WebGLRenderer/sphere meshes)
     useEffect(() => {
       const objectsGroup = objectsGroupRef.current;
       const orbitsGroup = orbitsGroupRef.current;
@@ -829,16 +816,18 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
       disposeGroupChildren(objectsGroup);
       disposeGroupChildren(orbitsGroup);
       disposeGroupChildren(hazardsGroup);
-      const nextPulseRings: PulseRingEntry[] = [];
+      ambientOrbitSatsRef.current = [];
 
-      objects.forEach((obj) => {
+      const orbitDescriptors: { pts: THREE.Vector3[]; isSelected: boolean; opacity: number }[] = [];
+
+      objects.forEach((obj, objIdx) => {
         if (!showDebris && obj.object_type !== 'PAYLOAD') return;
 
         const isSelected = selectedObject?.norad_id === obj.norad_id;
         const isDebris = obj.object_type === 'DEBRIS' || obj.object_type === 'ROCKET_BODY';
 
-        // Always render above the r = 1.01 cloud layer
-        const r = Math.max(MIN_OVERLAY_RADIUS, trueScaleRadius(obj.current_position.altitude_km));
+        const rBase = 1.08 + ((objIdx % 6) / 5) * 0.24;
+        const r = Math.max(MIN_OVERLAY_RADIUS, rBase);
         const pos = latLonRadiusToCartesian(
           obj.current_position.latitude,
           obj.current_position.longitude,
@@ -849,178 +838,169 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
           map: isSelected
             ? textures.selectedGlow
             : isDebris
-            ? textures.debrisGlow
-            : textures.satGlow,
+            ? textures.debrisDot
+            : textures.satDot,
           transparent: true,
+          opacity: isSelected ? 1.0 : 0.72,
           depthTest: true,
           depthWrite: false,
           sizeAttenuation: false,
-          blending: THREE.AdditiveBlending,
+          blending: isSelected ? THREE.AdditiveBlending : THREE.NormalBlending,
         });
         const markerSprite = new THREE.Sprite(markerMat);
         markerSprite.position.set(pos.x, pos.y, pos.z);
-        // Shrunk ~50% from previous sizes (0.044 / 0.036 / 0.028 -> 0.022 / 0.018 / 0.014)
-        const baseScale = isSelected ? 0.022 : isDebris ? 0.014 : 0.018;
+        const baseScale = isSelected ? 0.024 : isDebris ? 0.007 : 0.0095;
         markerSprite.scale.set(baseScale, baseScale, 1);
-        markerSprite.renderOrder = 4;
+        markerSprite.renderOrder = 5;
         markerSprite.userData = { spaceObject: obj };
         objectsGroup.add(markerSprite);
 
-        if (isSelected) {
-          const ringMat = new THREE.SpriteMaterial({
-            map: textures.selectedRing,
-            transparent: true,
-            opacity: 0.9,
-            depthTest: true,
-            depthWrite: false,
-            sizeAttenuation: false,
-            blending: THREE.AdditiveBlending,
-          });
-          const ringSprite = new THREE.Sprite(ringMat);
-          ringSprite.position.set(pos.x, pos.y, pos.z);
-          ringSprite.scale.set(0.034, 0.034, 1);
-          ringSprite.renderOrder = 4;
-          objectsGroup.add(ringSprite);
-        }
-
         if (showOrbits && (obj.object_type === 'PAYLOAD' || isSelected)) {
-          const avgAlt = (obj.perigee_km + obj.apogee_km) / 2;
-          const orbitRadius = Math.max(MIN_OVERLAY_RADIUS, trueScaleRadius(avgAlt));
           const orbitPts = buildOrbitPoints(
             obj.current_position.latitude,
             obj.current_position.longitude,
             obj.inclination_deg,
-            orbitRadius,
+            r,
             96
           );
-          const orbitGeo = new THREE.BufferGeometry().setFromPoints(orbitPts);
-          const orbitColor = new THREE.Color(
-            isSelected ? 0x67e8f9 : isDebris ? 0xfbbf24 : 0x38bdf8
-          );
+          orbitDescriptors.push({
+            pts: orbitPts,
+            isSelected,
+            opacity: isSelected ? 0.3 : 0.22,
+          });
+        }
+      });
+
+      if (showOrbits) {
+        for (let i = 0; i < SUPPLEMENTAL_ORBITS.length && orbitDescriptors.length < 11; i++) {
+          const preset = SUPPLEMENTAL_ORBITS[i];
+          const pts = buildOrbitPoints(preset.lat, preset.lon, preset.inc, preset.radius, 96);
+          orbitDescriptors.push({
+            pts,
+            isSelected: false,
+            opacity: preset.opacity,
+          });
+        }
+
+        const movingDots: AnimatedOrbitSat[] = [];
+        orbitDescriptors.forEach((desc, idx) => {
+          const orbitGeo = new THREE.BufferGeometry().setFromPoints(desc.pts);
+          const orbitColor = new THREE.Color(desc.isSelected ? 0xffe2a8 : 0xe6b866);
           const orbitMat = new THREE.ShaderMaterial({
             uniforms: {
               uColor: { value: orbitColor },
-              uBaseOpacity: { value: isSelected ? 0.62 : 0.28 },
+              uBaseOpacity: { value: desc.opacity },
+              uOrbitDimFactor: orbitDimUniformRef.current,
             },
             vertexShader: ORBIT_LINE_VERTEX_SHADER,
             fragmentShader: ORBIT_LINE_FRAGMENT_SHADER,
             transparent: true,
             depthTest: true,
             depthWrite: false,
-            blending: THREE.AdditiveBlending,
           });
           const orbitLine = new THREE.Line(orbitGeo, orbitMat);
-          orbitLine.renderOrder = 3;
+          orbitLine.renderOrder = 4;
           orbitsGroup.add(orbitLine);
-        }
-      });
 
-      // Compact pulsing crimson close-approach markers above cloud layer
+          if (idx % 2 === 0 && movingDots.length < 6) {
+            const dotMat = new THREE.SpriteMaterial({
+              map: textures.satDot,
+              transparent: true,
+              opacity: 0.78,
+              depthTest: true,
+              depthWrite: false,
+              sizeAttenuation: false,
+            });
+            const dotSprite = new THREE.Sprite(dotMat);
+            dotSprite.scale.set(0.0085, 0.0085, 1);
+            const initialPhase = (idx * 0.19) % 1;
+            const ptIdx = Math.floor(initialPhase * (desc.pts.length - 1));
+            dotSprite.position.copy(desc.pts[ptIdx]);
+            dotSprite.renderOrder = 5;
+            orbitsGroup.add(dotSprite);
+            movingDots.push({
+              sprite: dotSprite,
+              points: desc.pts,
+              phase: initialPhase,
+              speed: 0.012 + (idx % 5) * 0.005,
+            });
+          }
+        });
+        ambientOrbitSatsRef.current = movingDots;
+      }
+
       const seenPrimaryIds = new Set<number>();
       conjunctions.forEach((conj) => {
+        if (conj.miss_distance_km > 15.0) return;
         const primary = objects.find((o) => o.norad_id === conj.primary_object.norad_id);
         if (!primary || seenPrimaryIds.has(primary.norad_id)) return;
         seenPrimaryIds.add(primary.norad_id);
 
-        const r = Math.max(
-          MIN_OVERLAY_RADIUS,
-          trueScaleRadius(primary.current_position.altitude_km)
-        );
         const pos = latLonRadiusToCartesian(
           primary.current_position.latitude,
           primary.current_position.longitude,
-          r
+          MIN_OVERLAY_RADIUS
         );
 
-        const coreMat = new THREE.SpriteMaterial({
-          map: textures.hazardGlow,
+        const dotMat = new THREE.SpriteMaterial({
+          map: textures.hazardDot,
           transparent: true,
+          opacity: 0.85,
           depthTest: true,
           depthWrite: false,
           sizeAttenuation: false,
-          blending: THREE.AdditiveBlending,
         });
-        const coreSprite = new THREE.Sprite(coreMat);
-        coreSprite.position.set(pos.x, pos.y, pos.z);
-        coreSprite.scale.set(0.021, 0.021, 1);
-        coreSprite.renderOrder = 4;
-        hazardsGroup.add(coreSprite);
-
-        [0.0, 0.5].forEach((phase) => {
-          const ringMat = new THREE.SpriteMaterial({
-            map: textures.hazardRing,
-            transparent: true,
-            opacity: 0.72,
-            depthTest: true,
-            depthWrite: false,
-            sizeAttenuation: false,
-            blending: THREE.AdditiveBlending,
-          });
-          const ringSprite = new THREE.Sprite(ringMat);
-          ringSprite.position.set(pos.x, pos.y, pos.z);
-          ringSprite.scale.set(0.034, 0.034, 1);
-          ringSprite.renderOrder = 4;
-          hazardsGroup.add(ringSprite);
-          nextPulseRings.push({ sprite: ringSprite, material: ringMat, phase });
-        });
+        const dotSprite = new THREE.Sprite(dotMat);
+        dotSprite.position.set(pos.x, pos.y, pos.z);
+        dotSprite.scale.set(0.01, 0.01, 1);
+        dotSprite.renderOrder = 5;
+        hazardsGroup.add(dotSprite);
       });
-
-      pulseRingsRef.current = nextPulseRings;
     }, [objects, conjunctions, selectedObject, showOrbits, showDebris]);
 
     return (
       <div
-        className={`absolute inset-0 w-full h-full pointer-events-none select-none ${className}`}
+        className={`scene transition-opacity duration-500 ${
+          earthLoaded ? 'opacity-100' : 'opacity-0'
+        } ${className}`}
       >
-        {/* Full-Section Transparent WebGL Canvas or Graceful Fallback */}
         {webglUnavailable ? (
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="w-72 h-72 rounded-full bg-gradient-to-br from-[#1b4d89] via-[#0c2748] to-[#030b1a] flex flex-col items-start justify-center text-left p-8">
-              <span className="type-label text-cyan-300">2D Fallback Active</span>
-              <p className="text-xs text-[#b4c6dc] mt-2">
-                WebGL rendering is unavailable in this environment. Orbital telemetry remains active.
+          <div className="relative z-10 w-full h-full flex items-center justify-end pr-8 pointer-events-none">
+            <div className="w-72 h-72 rounded-full border border-[var(--line)] bg-[var(--bg)] flex flex-col items-start justify-center text-left p-8">
+              <span className="text-[13px] text-[var(--gold)]">2D fallback active</span>
+              <p className="text-[13px] text-[var(--text-2)] mt-2">
+                WebGL is unavailable in this environment. Orbital telemetry remains active.
               </p>
             </div>
           </div>
         ) : (
           <div
             ref={mountRef}
-            className="absolute inset-0 w-full h-full pointer-events-none"
+            className="earth-canvas-mask w-full h-full pointer-events-none"
           />
         )}
 
-        {/* Hover Tooltip (floats cleanly above canvas) */}
-        {hoveredObject && (
-          <div className="glass-fade-popover absolute top-24 left-1/2 -translate-x-1/2 z-30 px-4 py-3 text-xs max-w-xs pointer-events-none">
-            <div className="flex items-center justify-between space-x-3 mb-1.5">
-              <span className="font-body font-semibold text-cyan-300 text-sm">
-                {hoveredObject.name}
-              </span>
-              <span className="text-[10px] font-sans font-semibold uppercase tracking-[0.06em] px-2 py-0.5 rounded-full bg-white/[0.08] text-slate-200">
-                {hoveredObject.object_type}
-              </span>
-            </div>
-            <div className="text-[#b4c6dc] space-y-1 text-xs">
+        {/* Persistent fixed hit area for orbit drag/marker clicks when Overview is active */}
+        <div
+          ref={hitLayerRef}
+          aria-label="Interactive 3D Earth globe — drag to rotate, click satellite markers to inspect"
+          className={`fixed top-[88px] right-0 bottom-0 left-0 md:left-[38%] z-[1] ${
+            interactive ? 'pointer-events-auto cursor-grab active:cursor-grabbing' : 'pointer-events-none'
+          }`}
+        />
+
+        {/* Hover Tooltip */}
+        {interactive && hoveredObject && (
+          <div className="panel-warm fixed top-24 left-6 sm:left-10 z-30 px-4 py-3 text-[13px] max-w-xs pointer-events-none">
+            <div className="font-light text-[var(--gold)]">{hoveredObject.name}</div>
+            <div className="text-[var(--text-2)] mt-1 space-y-0.5 font-data">
+              <div>NORAD ID {hoveredObject.norad_id}</div>
+              <div>Altitude {hoveredObject.current_position.altitude_km.toFixed(0)} km</div>
               <div>
-                NORAD ID:{' '}
-                <span className="text-white font-data font-semibold">
-                  #{hoveredObject.norad_id}
-                </span>
-              </div>
-              <div>
-                Altitude:{' '}
-                <span className="text-white font-data font-semibold">
-                  {hoveredObject.current_position.altitude_km.toFixed(0)} km
-                </span>
-              </div>
-              <div>
-                Coord:{' '}
-                <span className="text-slate-200 font-data">
-                  {formatCoordinates(
-                    hoveredObject.current_position.latitude,
-                    hoveredObject.current_position.longitude
-                  )}
-                </span>
+                {formatCoordinates(
+                  hoveredObject.current_position.latitude,
+                  hoveredObject.current_position.longitude
+                )}
               </div>
             </div>
           </div>
@@ -1030,4 +1010,5 @@ export const Globe3DView = forwardRef<Globe3DViewHandle, Globe3DViewProps>(
   }
 );
 
+export const Globe3DView = React.memo(Globe3DViewBase);
 Globe3DView.displayName = 'Globe3DView';

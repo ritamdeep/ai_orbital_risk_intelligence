@@ -384,11 +384,15 @@ export const OrbitalIntelligenceProvider: React.FC<{ children: React.ReactNode }
       const prof = await fetchMissionProfileForSatellite(normId);
       setSelectedMissionProfile(prof);
 
-      // If there's an active conjunction associated with this satellite, select it
+      // If there's an active conjunction associated with this satellite, select it; otherwise clear stale conjunction/briefing
       const related = conjunctions.find((c) => isSameSatellite(c.primary_object.norad_id, normId));
       if (related) {
         setSelectedConjunction(related);
+        setAiBriefing(null);
         await fetchBriefingForConjunction(related);
+      } else {
+        setSelectedConjunction(null);
+        setAiBriefing(null);
       }
     },
     [conjunctions, fetchMissionProfileForSatellite, fetchBriefingForConjunction]

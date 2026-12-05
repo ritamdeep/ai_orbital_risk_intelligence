@@ -1,5 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
-import Lenis from 'lenis';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
@@ -16,7 +15,7 @@ export const easeInOutCubic = (t: number): number =>
   t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
 interface SmoothScrollContextValue {
-  lenis: Lenis | null;
+  lenis: null;
   isReducedMotion: boolean;
   scrollTo: (target: number | string | HTMLElement, options?: ScrollToOptions) => void;
   pause: () => void;
@@ -34,12 +33,10 @@ const SmoothScrollContext = createContext<SmoothScrollContextValue>({
 });
 
 /**
- * Single scroll-loop provider wiring Lenis directly into GSAP's ticker and ScrollTrigger.
- * Automatically falls back to native scroll when `prefers-reduced-motion: reduce` is set.
+ * Native scroll coordinator wiring window scroll cleanly to GSAP ScrollTrigger,
+ * allowing native CSS `scroll-behavior: smooth` + `scroll-snap-type: y proximity`.
  */
 export const SmoothScrollProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const lenisRef = useRef<Lenis | null>(null);
-  const [lenisInstance, setLenisInstance] = useState<Lenis | null>(null);
   const [isReducedMotion, setIsReducedMotion] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -54,111 +51,43 @@ export const SmoothScrollProvider: React.FC<{ children: React.ReactNode }> = ({ 
     };
     motionQuery.addEventListener?.('change', handleMotionChange);
 
+    const onScroll = () => ScrollTrigger.update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    document.fonts?.ready?.then(() => ScrollTrigger.refresh());
+
     return () => {
       motionQuery.removeEventListener?.('change', handleMotionChange);
+      window.removeEventListener('scroll', onScroll);
     };
   }, []);
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    // Respect prefers-reduced-motion: disable Lenis inertia, keep native scroll + ScrollTrigger
-    if (isReducedMotion) {
-      if (lenisRef.current) {
-        lenisRef.current.destroy();
-        lenisRef.current = null;
-        setLenisInstance(null);
-      }
-      ScrollTrigger.refresh();
-      return;
-    }
-
-    const lenis = new Lenis({
-      duration: 1.15,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      orientation: 'vertical',
-      gestureOrientation: 'vertical',
-      smoothWheel: true,
-      wheelMultiplier: 0.95,
-      touchMultiplier: 1.4,
-    });
-
-    lenisRef.current = lenis;
-    setLenisInstance(lenis);
-
-    // Single scroll loop: Lenis emits scroll -> updates ScrollTrigger; GSAP ticker drives Lenis RAF
-    const onLenisScroll = () => {
-      ScrollTrigger.update();
-    };
-    lenis.on('scroll', onLenisScroll);
-
-    const onGsapTick = (time: number) => {
-      lenis.raf(time * 1000);
-    };
-    gsap.ticker.add(onGsapTick);
-    gsap.ticker.lagSmoothing(0);
-
-    // Pause scroll updates when tab is hidden
-    const handleVisibility = () => {
-      if (document.hidden) {
-        lenis.stop();
-      } else {
-        lenis.start();
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
-
-    // Ensure ScrollTrigger measurements are accurate once Google Fonts finish loading
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(() => {
-        ScrollTrigger.refresh();
-      });
-    }
-
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibility);
-      gsap.ticker.remove(onGsapTick);
-      lenis.off('scroll', onLenisScroll);
-      lenis.destroy();
-      lenisRef.current = null;
-      setLenisInstance(null);
-    };
-  }, [isReducedMotion]);
-
   const scrollTo = useCallback(
     (target: number | string | HTMLElement, options?: ScrollToOptions) => {
-      const lenis = lenisRef.current;
-      if (lenis && !isReducedMotion) {
-        lenis.scrollTo(target, {
-          offset: options?.offset ?? 0,
-          immediate: options?.immediate ?? false,
-          duration: options?.duration,
-          easing: options?.easing,
-        });
+      if (typeof window === 'undefined') return;
+      const behavior: ScrollBehavior =
+        options?.immediate || isReducedMotion ? 'auto' : 'smooth';
+
+      if (typeof target === 'number') {
+        window.scrollTo({ top: target + (options?.offset ?? 0), behavior });
         return;
       }
 
-      if (typeof target === 'number') {
-        window.scrollTo({ top: target + (options?.offset ?? 0), behavior: 'auto' });
-      } else {
-        const el = typeof target === 'string' ? document.querySelector(target) : target;
-        if (el instanceof HTMLElement) {
-          const top = el.getBoundingClientRect().top + window.scrollY + (options?.offset ?? 0);
-          window.scrollTo({ top, behavior: 'auto' });
+      const el = typeof target === 'string' ? document.querySelector(target) : target;
+      if (el instanceof HTMLElement) {
+        if (options?.offset !== undefined) {
+          const top = el.getBoundingClientRect().top + window.scrollY + options.offset;
+          window.scrollTo({ top, behavior });
+        } else {
+          // Respects CSS scroll-margin-top: 96px automatically
+          el.scrollIntoView({ behavior, block: 'start' });
         }
       }
     },
     [isReducedMotion]
   );
 
-  const pause = useCallback(() => {
-    lenisRef.current?.stop();
-  }, []);
-
-  const resume = useCallback(() => {
-    lenisRef.current?.start();
-  }, []);
-
+  const pause = useCallback(() => {}, []);
+  const resume = useCallback(() => {}, []);
   const refresh = useCallback(() => {
     ScrollTrigger.refresh();
   }, []);
@@ -166,7 +95,7 @@ export const SmoothScrollProvider: React.FC<{ children: React.ReactNode }> = ({ 
   return (
     <SmoothScrollContext.Provider
       value={{
-        lenis: lenisInstance,
+        lenis: null,
         isReducedMotion,
         scrollTo,
         pause,

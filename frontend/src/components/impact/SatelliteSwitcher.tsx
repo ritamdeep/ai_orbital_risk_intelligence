@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Satellite, ChevronDown, Check } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useOrbitalIntelligence } from '../../context/OrbitalIntelligenceContext';
+import { ScrollFadeContainer } from '../common/ScrollFadeContainer';
 
 interface SatelliteOption {
   noradId: number;
@@ -14,6 +15,9 @@ interface SatelliteSwitcherProps {
   availableSatellites?: SatelliteOption[];
 }
 
+/**
+ * Minimal plain-text satellite selector with pure-black 1px border dropdown.
+ */
 export const SatelliteSwitcher: React.FC<SatelliteSwitcherProps> = ({
   currentNoradId,
   onSelectSatellite,
@@ -21,7 +25,6 @@ export const SatelliteSwitcher: React.FC<SatelliteSwitcherProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-
   const { satellites: contextSatellites } = useOrbitalIntelligence();
 
   const satellites: SatelliteOption[] =
@@ -47,12 +50,6 @@ export const SatelliteSwitcher: React.FC<SatelliteSwitcherProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen]);
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      setIsOpen(false);
-    }
-  };
-
   const handleSelect = (noradId: number) => {
     onSelectSatellite(noradId);
     setIsOpen(false);
@@ -68,65 +65,62 @@ export const SatelliteSwitcher: React.FC<SatelliteSwitcherProps> = ({
     <div
       className="relative inline-block text-left"
       ref={dropdownRef}
-      onKeyDown={handleKeyDown}
+      onKeyDown={(e) => e.key === 'Escape' && setIsOpen(false)}
     >
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        aria-label="Select satellite to assess mission impact"
-        className="glass-fade-pill inline-flex items-center space-x-2 px-4 py-2 text-xs sm:text-sm font-sans text-slate-100 hover:text-white transition-all duration-200"
+        aria-label="Switch target satellite"
+        className="link-shift inline-flex items-center gap-2 text-[14px] font-light text-[var(--text-2)] border-b border-[var(--line)] pb-1"
       >
-        <Satellite className="w-4 h-4 text-cyan-400 shrink-0" strokeWidth={1.6} />
-        <span className="font-body font-semibold text-white">
-          {currentSat ? currentSat.name : 'Select Satellite'}
-        </span>
+        <span className="text-[var(--text)]">{currentSat ? currentSat.name : 'Select satellite'}</span>
         <ChevronDown
-          className={`w-4 h-4 text-[#94adc9] transition-transform duration-200 ${
-            isOpen ? 'rotate-180' : ''
+          className={`w-3.5 h-3.5 transition-transform duration-300 ${
+            isOpen ? 'rotate-180 text-[var(--gold)]' : ''
           }`}
+          strokeWidth={1.5}
         />
       </button>
 
       {isOpen && (
         <div
-          role="listbox"
-          className="glass-fade-popover absolute left-0 sm:right-0 sm:left-auto mt-2 w-64 z-50 py-1.5"
-        >
-          <div className="px-3.5 py-2 type-label text-[10px]">
-            Switch Target Satellite
-          </div>
-          <div className="divider-h" aria-hidden="true" />
-          <div data-lenis-prevent className="max-h-60 overflow-y-auto overscroll-contain py-1">
-            {satellites.map((sat) => {
-              const isSelected = sat.noradId === currentNoradId;
-              return (
-                <button
-                  key={sat.noradId}
-                  role="option"
-                  aria-selected={isSelected}
-                  onClick={() => handleSelect(sat.noradId)}
-                  className={`w-full flex items-center justify-between px-3.5 py-2 text-xs transition-colors ${
-                    isSelected
-                      ? 'row-selected-fade text-cyan-200 font-semibold'
-                      : 'border-l-2 border-l-transparent text-slate-200 row-hover-fade hover:text-white'
-                  }`}
-                >
-                  <div className="flex flex-col text-left">
-                    <span className="font-body font-semibold text-slate-100">{sat.name}</span>
-                    <span className="text-[11px] text-[#94adc9] font-sans">
-                      <span className="font-data">#{sat.noradId}</span>{' '}
-                      {sat.category ? `• ${sat.category}` : ''}
-                    </span>
-                  </div>
-                  {isSelected && <Check className="w-4 h-4 text-cyan-400 shrink-0" />}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+          aria-hidden="true"
+          onClick={() => setIsOpen(false)}
+          className="fixed inset-0 z-[55] bg-black/35"
+        />
       )}
+
+      <div
+        role="listbox"
+        data-open={isOpen ? 'true' : 'false'}
+        className="panel-warm overlay-menu absolute left-0 mt-2 w-64 z-[80] py-1"
+      >
+        <ScrollFadeContainer
+          className="max-h-60 divide-y divide-[var(--line)]"
+          fadeToColor="rgba(6, 4, 3, 0.96)"
+        >
+          {satellites.map((sat) => {
+            const isSelected = sat.noradId === currentNoradId;
+            return (
+              <button
+                key={sat.noradId}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => handleSelect(sat.noradId)}
+                className={`menu-item-warm w-full text-left px-4 py-2.5 text-[13px] font-light ${
+                  isSelected ? 'text-[var(--gold)]' : 'text-[var(--text)]'
+                }`}
+              >
+                <div>{sat.name}</div>
+                <div className="text-[12px] text-[var(--text-2)] font-data">#{sat.noradId}</div>
+              </button>
+            );
+          })}
+        </ScrollFadeContainer>
+      </div>
     </div>
   );
 };

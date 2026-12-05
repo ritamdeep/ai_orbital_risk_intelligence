@@ -11,43 +11,40 @@ interface Swatch {
 
 const PALETTE_GROUPS: { title: string; role: string; swatches: Swatch[] }[] = [
   {
-    title: 'Deep Space Navy Base',
-    role: 'Primary cosmic canvas & structural layers',
+    title: 'Warm Obsidian Base',
+    role: 'Primary canvas & translucent surface panels',
     swatches: [
-      { name: 'Navy Void', token: '--color-navy-void', hex: '#040714' },
-      { name: 'Navy Base', token: '--color-navy-base', hex: '#070B1E' },
-      { name: 'Navy Surface', token: '--color-navy-surface', hex: '#0C122C' },
-      { name: 'Navy Elevated', token: '--color-navy-elevated', hex: '#121A3D' },
+      { name: 'Obsidian Void', token: '--bg', hex: '#080605' },
+      { name: 'Panel Surface', token: '--panel-bg', hex: 'rgba(14,11,8,0.7)' },
+      { name: 'Hairline Rule', token: '--line', hex: 'rgba(237,224,200,0.08)' },
+      { name: 'Hairline Strong', token: '--line-strong', hex: 'rgba(237,224,200,0.14)' },
     ],
   },
   {
-    title: 'Purple-Indigo Mid Tone',
-    role: 'Act II / III atmospheric mid-ground & orbital depth',
+    title: 'Soft Parchment Ink',
+    role: 'Readable warm-white typography scale',
     swatches: [
-      { name: 'Indigo Deep', token: '--color-indigo-deep', hex: '#1A153A' },
-      { name: 'Indigo Mid', token: '--color-indigo-mid', hex: '#281F54' },
-      { name: 'Indigo Bright', token: '--color-indigo-bright', hex: '#4B3896' },
-      { name: 'Violet Glow', token: '--color-violet-glow', hex: '#7C5CFF' },
+      { name: 'Heading Parchment', token: '--text', hex: '#EDE6D8' },
+      { name: 'Secondary Ink', token: '--text-2', hex: '#A89F90' },
+      { name: 'Muted Ink', token: '--text-3', hex: '#6F685D' },
     ],
   },
   {
-    title: 'Dusk-Pink & Amber Horizon',
-    role: 'Final parallax horizon scene accents',
+    title: 'Solar Gold Accent',
+    role: 'Active states, key numbers, orbit cues & sunlight',
     swatches: [
-      { name: 'Dusk Pink', token: '--color-dusk-pink', hex: '#EC7FA9' },
-      { name: 'Dusk Rose', token: '--color-dusk-rose', hex: '#D96495' },
-      { name: 'Dusk Peach', token: '--color-dusk-peach', hex: '#F4A272' },
-      { name: 'Dusk Amber', token: '--color-dusk-amber', hex: '#F5B35C' },
+      { name: 'Solar Gold', token: '--gold', hex: '#E6B866' },
+      { name: 'Gold Soft', token: '--gold-soft', hex: 'rgba(230,184,102,0.14)' },
+      { name: 'Sun Rim', token: 'earth-rim', hex: '#FFC77A' },
     ],
   },
   {
-    title: 'Live Data & Risk Semantics',
-    role: 'Telemetry cyan · Critical coral · Caution amber',
+    title: 'Warm Risk Semantics',
+    role: '8px status dots for urgent, elevated & routine cues',
     swatches: [
-      { name: 'Live Cyan', token: '--color-live-cyan', hex: '#22D3EE' },
-      { name: 'Cyan Soft', token: '--color-live-cyan-soft', hex: '#67E8F9' },
-      { name: 'Risk Coral', token: '--color-risk-coral', hex: '#FF5C6C' },
-      { name: 'Risk Amber', token: '--color-risk-amber', hex: '#F59E0B' },
+      { name: 'Urgent Risk', token: '--risk-urgent', hex: '#D9694F' },
+      { name: 'Elevated Risk', token: '--risk-elevated', hex: '#E6B866' },
+      { name: 'Routine Risk', token: '--risk-routine', hex: '#8FB59A' },
     ],
   },
 ];
@@ -65,9 +62,9 @@ export const DesignSystemTestPage: React.FC<DesignSystemTestPageProps> = ({
   return (
     <div className="relative z-10 w-full">
       {/* SECTION 1: HERO TYPE SCALE & ABOVE-THE-FOLD REVEALTEXT */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-20 border-b border-white/[0.08]">
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-20 border-b border-[var(--line)]">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-10">
-          <p className="eyebrow">ASTRAVIGIL · FOUNDATION SYSTEM · STEP 01</p>
+          <p className="eyebrow">ASTRAVIGIL · FOUNDATION SYSTEM · WARM CINEMATIC</p>
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -80,7 +77,7 @@ export const DesignSystemTestPage: React.FC<DesignSystemTestPageProps> = ({
             <button
               type="button"
               onClick={onExitTestPage}
-              className="inline-flex items-center gap-1.5 text-[11px] font-sans font-semibold uppercase tracking-[0.22em] text-[#8fa3c4] hover:text-white transition-colors"
+              className="inline-flex items-center gap-1.5 text-[11px] font-sans font-light tracking-[0.22em] text-[var(--text-2)] hover:text-[var(--text)] transition-colors duration-300"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Dashboard</span>
@@ -90,8 +87,8 @@ export const DesignSystemTestPage: React.FC<DesignSystemTestPageProps> = ({
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-end">
           <div className="lg:col-span-8 space-y-6">
-            <p className="eyebrow text-[#22d3ee]">
-              .EYEBROW — 11PX · 0.3EM TRACKING · UPPERCASE
+            <p className="eyebrow text-[var(--gold)]">
+              .EYEBROW — 13PX · 0.14EM TRACKING
             </p>
 
             <RevealText
@@ -108,28 +105,28 @@ export const DesignSystemTestPage: React.FC<DesignSystemTestPageProps> = ({
             </p>
           </div>
 
-          <div className="lg:col-span-4 space-y-4 border-l border-white/10 pl-6">
+          <div className="lg:col-span-4 space-y-4 border-l border-[var(--line)] pl-6">
             <p className="eyebrow">TYPE SPECIMEN TELEMETRY</p>
-            <div className="space-y-2.5 font-data text-xs tabular-nums text-[#c4d2e6]">
-              <div className="flex justify-between gap-4 border-b border-white/[0.07] pb-2">
-                <span className="text-[#8fa3c4]">HEADINGS</span>
-                <span className="text-white">Michroma · 400 · 0.18em</span>
+            <div className="space-y-2.5 font-data text-xs tabular-nums text-[var(--text-2)]">
+              <div className="flex justify-between gap-4 border-b border-[var(--line)] pb-2">
+                <span className="text-[var(--text-2)]">HEADINGS</span>
+                <span className="text-[var(--text)]">Michroma · 300 · 0.15em</span>
               </div>
-              <div className="flex justify-between gap-4 border-b border-white/[0.07] pb-2">
-                <span className="text-[#8fa3c4]">SCALE</span>
-                <span className="text-[#22d3ee]">clamp(1.25rem, 3.8vw, 3.25rem)</span>
+              <div className="flex justify-between gap-4 border-b border-[var(--line)] pb-2">
+                <span className="text-[var(--text-2)]">SCALE</span>
+                <span className="text-[var(--gold)]">clamp(2rem, 6vw, 4.5rem)</span>
               </div>
-              <div className="flex justify-between gap-4 border-b border-white/[0.07] pb-2">
-                <span className="text-[#8fa3c4]">BODY</span>
-                <span className="text-white">Exo 2 · 300 / 400 / 600</span>
+              <div className="flex justify-between gap-4 border-b border-[var(--line)] pb-2">
+                <span className="text-[var(--text-2)]">BODY</span>
+                <span className="text-[var(--text)]">Exo 2 · 300</span>
               </div>
-              <div className="flex justify-between gap-4 border-b border-white/[0.07] pb-2">
-                <span className="text-[#8fa3c4]">DATA</span>
-                <span className="text-white">Exo 2 · tabular-nums</span>
+              <div className="flex justify-between gap-4 border-b border-[var(--line)] pb-2">
+                <span className="text-[var(--text-2)]">DATA</span>
+                <span className="text-[var(--text)]">Exo 2 · tabular-nums</span>
               </div>
               <div className="flex justify-between gap-4">
-                <span className="text-[#8fa3c4]">SCROLL LOOP</span>
-                <span className="text-emerald-300">
+                <span className="text-[var(--text-2)]">SCROLL LOOP</span>
+                <span className="text-[var(--risk-routine)]">
                   {isReducedMotion ? 'NATIVE (REDUCED MOTION)' : 'LENIS → GSAP TICKER'}
                 </span>
               </div>
@@ -138,7 +135,7 @@ export const DesignSystemTestPage: React.FC<DesignSystemTestPageProps> = ({
             <button
               type="button"
               onClick={() => scrollTo('#scroll-reveal-specimen', { offset: -72 })}
-              className="mt-2 inline-flex items-center gap-2 text-[11px] font-sans font-semibold uppercase tracking-[0.24em] text-[#22d3ee] hover:text-white transition-colors"
+              className="mt-2 inline-flex items-center gap-2 text-[11px] font-sans font-light tracking-[0.24em] text-[var(--gold)] hover:text-[var(--text)] transition-colors duration-300"
             >
               <span>Test Smooth Scroll &amp; Reveal</span>
               <ArrowDown className="w-3.5 h-3.5" />
@@ -148,17 +145,16 @@ export const DesignSystemTestPage: React.FC<DesignSystemTestPageProps> = ({
       </section>
 
       {/* SECTION 2: DESIGN TOKENS PALETTE */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-16 border-b border-white/[0.08]">
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-16 border-b border-[var(--line)]">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
           <div>
             <p className="eyebrow">DESIGN TOKENS · SRC/STYLES/TOKENS.CSS</p>
-            <h2 className="font-heading text-[clamp(1.15rem,3vw,2.2rem)] font-normal uppercase tracking-[0.16em] text-white mt-2 leading-tight">
-              COSMIC PALETTE &amp; SEMANTIC SIGNALS
+            <h2 className="font-heading text-[clamp(1.15rem,3vw,2.2rem)] font-light tracking-[0.15em] text-[var(--text)] mt-2 leading-tight">
+              WARM PALETTE &amp; SEMANTIC SIGNALS
             </h2>
           </div>
           <p className="body-sm">
-            Deep space navy foundations transitioning through purple-indigo mid tones to a
-            dusk-pink and warm amber horizon, anchored by live cyan and coral/amber risk cues.
+            Warm obsidian base anchored by soft parchment typography, single solar-gold accent, and muted semantic status dots.
           </p>
         </div>
 
@@ -166,31 +162,31 @@ export const DesignSystemTestPage: React.FC<DesignSystemTestPageProps> = ({
           {PALETTE_GROUPS.map((group) => (
             <div
               key={group.title}
-              className="border border-white/10 bg-[#070b1e]/80 p-5 space-y-4"
+              className="panel-warm p-5 space-y-4"
             >
               <div>
-                <div className="font-body text-base font-semibold uppercase tracking-[0.08em] text-white">
+                <div className="font-body text-base font-light tracking-[0.06em] text-[var(--text)]">
                   {group.title}
                 </div>
-                <p className="text-xs text-[#8fa3c4] mt-0.5">{group.role}</p>
+                <p className="text-xs text-[var(--text-2)] mt-0.5">{group.role}</p>
               </div>
               <div className="space-y-2.5">
                 {group.swatches.map((swatch) => (
                   <div
                     key={swatch.token}
-                    className="flex items-center gap-3 border border-white/[0.07] bg-white/[0.02] p-2"
+                    className="flex items-center gap-3 border border-[var(--line)] p-2"
                   >
                     <span
-                      className="w-10 h-10 shrink-0 border border-white/15"
+                      className="w-10 h-10 shrink-0 border border-[var(--line-strong)]"
                       style={{ backgroundColor: swatch.hex }}
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-semibold text-white">{swatch.name}</div>
-                      <div className="font-mono text-[10px] text-[#8fa3c4] truncate">
+                      <div className="text-xs font-light text-[var(--text)]">{swatch.name}</div>
+                      <div className="font-mono text-[10px] text-[var(--text-2)] truncate">
                         {swatch.token}
                       </div>
                     </div>
-                    <span className="font-mono text-[11px] text-[#c4d2e6] tabular-nums shrink-0">
+                    <span className="font-mono text-[11px] text-[var(--text-2)] tabular-nums shrink-0">
                       {swatch.hex}
                     </span>
                   </div>
@@ -200,19 +196,19 @@ export const DesignSystemTestPage: React.FC<DesignSystemTestPageProps> = ({
           ))}
         </div>
 
-        {/* Dusk-Pink / Amber Final Scene Gradient Bar */}
-        <div className="mt-8 border border-white/10 p-4 bg-[#070b1e]/80">
+        {/* Warm Sun Rim Gradient Bar */}
+        <div className="mt-8 panel-warm p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <span className="eyebrow">FINAL SCENE ATMOSPHERE GRADIENT (--SURFACE-DUSK-GRAD)</span>
-            <span className="font-mono text-[11px] text-[#ec7fa9]">
-              #1A153A → #4B3896 → #EC7FA9 → #F5B35C
+            <span className="eyebrow">SOLAR TERMINATOR &amp; ATMOSPHERE GRADIENT</span>
+            <span className="font-mono text-[11px] text-[var(--gold)]">
+              #080605 → #6F685D → #E6B866 → #FFD9A0
             </span>
           </div>
           <div
-            className="h-14 w-full border border-white/15"
+            className="h-14 w-full border border-[var(--line-strong)]"
             style={{
               background:
-                'linear-gradient(90deg, #040714 0%, #1a153a 22%, #4b3896 46%, #ec7fa9 76%, #f5b35c 100%)',
+                'linear-gradient(90deg, #080605 0%, #2a2117 35%, #6F685D 62%, #E6B866 84%, #FFD9A0 100%)',
             }}
           />
         </div>
@@ -225,7 +221,7 @@ export const DesignSystemTestPage: React.FC<DesignSystemTestPageProps> = ({
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           <div className="lg:col-span-7 space-y-5">
-            <p className="eyebrow text-[#ec7fa9]">
+            <p className="eyebrow text-[var(--gold)]">
               SCROLL-TRIGGERED &lt;REVEALTEXT&gt; · 0.9S EASE-OUT · 0.08S STAGGER
             </p>
             <RevealText
@@ -241,27 +237,27 @@ export const DesignSystemTestPage: React.FC<DesignSystemTestPageProps> = ({
             </p>
           </div>
 
-          <div className="lg:col-span-5 space-y-6 border border-white/10 bg-[#070b1e]/80 p-6">
+          <div className="lg:col-span-5 space-y-6 panel-warm p-6">
             <p className="eyebrow">TYPE SCALE &amp; READOUT HIERARCHY</p>
 
-            <div className="space-y-5 divide-y divide-white/[0.08]">
+            <div className="space-y-5 divide-y divide-[var(--line)]">
               <div className="pt-1">
-                <div className="font-mono text-[10px] text-[#22d3ee] mb-1">.eyebrow</div>
+                <div className="font-mono text-[10px] text-[var(--gold)] mb-1">.eyebrow</div>
                 <div className="eyebrow">CONJUNCTION SCREENING · SGP4 TELEMETRY</div>
               </div>
 
               <div className="pt-4">
-                <div className="font-mono text-[10px] text-[#22d3ee] mb-1">.type-page-title</div>
+                <div className="font-mono text-[10px] text-[var(--gold)] mb-1">.type-page-title</div>
                 <div className="type-page-title">CLOSE-APPROACH RISK ANALYSIS</div>
               </div>
 
               <div className="pt-4">
-                <div className="font-mono text-[10px] text-[#22d3ee] mb-1">.type-card-title</div>
+                <div className="font-mono text-[10px] text-[var(--gold)] mb-1">.type-card-title</div>
                 <div className="type-card-title">SATELLITE SERVICE CONTINUITY</div>
               </div>
 
               <div className="pt-4">
-                <div className="font-mono text-[10px] text-[#22d3ee] mb-1">.body-sm</div>
+                <div className="font-mono text-[10px] text-[var(--gold)] mb-1">.body-sm</div>
                 <p className="body-sm">
                   Evaluate alternative satellites and redundancy gaps when high-criticality
                   payloads face elevated orbital separation risk.
@@ -269,25 +265,25 @@ export const DesignSystemTestPage: React.FC<DesignSystemTestPageProps> = ({
               </div>
 
               <div className="pt-4">
-                <div className="font-data text-[10px] text-[#22d3ee] mb-2">
+                <div className="font-data text-[10px] text-[var(--gold)] mb-2">
                   .font-data / .type-kpi (Exo 2 · tabular-nums)
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <div className="text-[10px] font-mono text-[#8fa3c4] uppercase">Live Miss</div>
-                    <div className="font-mono text-2xl font-semibold tabular-nums text-[#22d3ee]">
+                    <div className="text-[10px] font-mono text-[var(--text-2)] uppercase">Live Miss</div>
+                    <div className="font-mono text-2xl font-light tabular-nums text-[var(--gold)]">
                       1.84 km
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] font-mono text-[#8fa3c4] uppercase">Risk Alert</div>
-                    <div className="font-mono text-2xl font-semibold tabular-nums text-[#ff5c6c]">
+                    <div className="text-[10px] font-mono text-[var(--text-2)] uppercase">Risk Alert</div>
+                    <div className="font-mono text-2xl font-light tabular-nums text-[var(--risk-urgent)]">
                       TIER 1
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] font-mono text-[#8fa3c4] uppercase">Caution</div>
-                    <div className="font-mono text-2xl font-semibold tabular-nums text-[#f59e0b]">
+                    <div className="text-[10px] font-mono text-[var(--text-2)] uppercase">Caution</div>
+                    <div className="font-mono text-2xl font-light tabular-nums text-[var(--risk-elevated)]">
                       14.6 km/s
                     </div>
                   </div>

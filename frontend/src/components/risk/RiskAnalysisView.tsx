@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ConjunctionEvent } from '../../types/orbital';
 import { RiskMatrix2D } from './RiskMatrix2D';
 import { SelectedConjunctionPanel } from './SelectedConjunctionPanel';
+import { DetailsToggle } from '../common/DetailsToggle';
 
 interface RiskAnalysisViewProps {
   conjunctions: ConjunctionEvent[];
@@ -16,44 +17,61 @@ export const RiskAnalysisView: React.FC<RiskAnalysisViewProps> = ({
   onSelectConjunction,
   onNavigateToAlerts,
 }) => {
+  // Right panel opens ONLY when a chart point is explicitly clicked
+  const [isPanelOpen, setIsPanelOpen] = useState<boolean>(false);
+
   const activeConjunction =
     selectedConjunction || (conjunctions.length > 0 ? conjunctions[0] : null);
 
-  return (
-    <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 flex flex-col justify-between gap-5">
-      {/* Top Page Header (Consistent Position & Scale) */}
-      <div>
-        <h1 className="type-page-title">Close-Approach Risk Analysis</h1>
-        <p className="text-sm text-[#b4c6dc] mt-1.5">
-          Preliminary SGP4 geometric screening across active satellites and catalogued space debris.
-        </p>
-      </div>
+  const handlePointClick = (event: ConjunctionEvent) => {
+    onSelectConjunction(event);
+    setIsPanelOpen(true);
+  };
 
-      {/* Main 2-Column Responsive Layout with Fading Column Divider */}
-      <div className="grid grid-cols-1 min-[960px]:grid-cols-[minmax(0,8fr)_1px_minmax(0,4fr)] gap-7 items-stretch flex-1">
-        <div className="flex flex-col min-h-[500px]">
+  return (
+    <div className="w-full max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 py-4 flex-1 flex flex-col justify-between gap-8">
+      {/* Main Scatter Matrix + Conditional Right Panel */}
+      <div
+        className={`grid grid-cols-1 gap-8 items-start flex-1 ${
+          isPanelOpen && activeConjunction
+            ? 'min-[960px]:grid-cols-[minmax(0,8fr)_1px_minmax(0,4fr)]'
+            : ''
+        }`}
+      >
+        <div className="flex flex-col min-h-[460px]">
           <RiskMatrix2D
             conjunctions={conjunctions}
-            selectedConjunction={activeConjunction}
-            onSelectConjunction={onSelectConjunction}
+            selectedConjunction={isPanelOpen ? activeConjunction : null}
+            onSelectConjunction={handlePointClick}
           />
         </div>
 
-        <div className="divider-col-960" aria-hidden="true" />
-
-        <div className="flex flex-col min-h-[500px]">
-          <SelectedConjunctionPanel
-            conjunction={activeConjunction}
-            onOpenAlertsCentre={onNavigateToAlerts}
-          />
-        </div>
+        {isPanelOpen && activeConjunction && (
+          <>
+            <div className="divider-col-960" aria-hidden="true" />
+            <div className="flex flex-col fade-in-load">
+              <SelectedConjunctionPanel
+                conjunction={activeConjunction}
+                onClose={() => setIsPanelOpen(false)}
+                onOpenAlertsCentre={onNavigateToAlerts}
+              />
+            </div>
+          </>
+        )}
       </div>
 
-      {/* Left-Aligned Footer Disclaimer Line */}
-      <div className="text-left pt-1 pb-1">
-        <p className="text-xs text-[#94adc9] font-sans">
-          Preliminary close-approach screening is based on public SGP4 mean elements and does not constitute a certified Conjunction Data Message (CDM).
-        </p>
+      {/* Bottom Info Link: Operational Guideline + CDM Disclaimer */}
+      <div className="border-t border-[var(--line)] pt-4">
+        <DetailsToggle label="Info" openLabel="Info">
+          <div className="space-y-3 text-[13px] font-light text-[var(--text-2)] leading-relaxed">
+            <p>
+              <span className="text-[var(--text)]">Operational guideline:</span> High mission criticality increases the urgency of operator intervention, but does not alter orbital mechanics or collision probability. Both axes must be investigated independently during conjunction evaluation.
+            </p>
+            <p>
+              Preliminary close-approach screening is based on public SGP4 mean elements and does not constitute a certified Conjunction Data Message (CDM).
+            </p>
+          </div>
+        </DetailsToggle>
       </div>
     </div>
   );

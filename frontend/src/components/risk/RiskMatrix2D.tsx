@@ -9,7 +9,7 @@ import {
   MAX_MISS_DISTANCE_KM,
   MAX_CRITICALITY_SCORE,
 } from '../../constants/screeningConfig';
-import { Info } from 'lucide-react';
+import { DetailsToggle } from '../common/DetailsToggle';
 
 export interface RiskMatrix2DProps {
   conjunctions: ConjunctionEvent[];
@@ -17,7 +17,6 @@ export interface RiskMatrix2DProps {
   onSelectConjunction: (event: ConjunctionEvent) => void;
 }
 
-/** Round up to a clean axis maximum (20, 25, 40, 50, 60, 80, 100, 120, 150, 160, 200, ...) */
 function niceCeil(value: number): number {
   if (value <= 20) return 20;
   const padded = value * 1.06;
@@ -62,6 +61,8 @@ interface LabelLayout {
   needsLeader: boolean;
 }
 
+type QuadrantKey = 'q1' | 'q2' | 'q3' | 'q4' | null;
+
 export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
   conjunctions,
   selectedConjunction,
@@ -69,14 +70,14 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
 }) => {
   const { satellites } = useOrbitalIntelligence();
   const [hoveredEvent, setHoveredEvent] = useState<ConjunctionEvent | null>(null);
+  const [hoveredQuadrant, setHoveredQuadrant] = useState<QuadrantKey>(null);
 
-  const width = 880;
-  const height = 470;
-  const padding = { top: 32, right: 38, bottom: 62, left: 66 };
+  const width = 920;
+  const height = 490;
+  const padding = { top: 28, right: 34, bottom: 58, left: 62 };
   const plotWidth = width - padding.left - padding.right;
   const plotHeight = height - padding.top - padding.bottom;
 
-  // Dynamic X-domain: 0 to max(20, niceCeil(maxMissDistance))
   const maxMissDistance = useMemo(() => {
     if (conjunctions.length === 0) return MAX_MISS_DISTANCE_KM;
     return Math.max(...conjunctions.map((c) => c.miss_distance_km || 0));
@@ -118,7 +119,7 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
       const isCaution =
         event.miss_distance_km <= MISS_DISTANCE_THRESHOLD_KM &&
         critScore < CRITICALITY_THRESHOLD;
-      const primaryColor = isUrgent ? '#f43f5e' : isCaution ? '#f59e0b' : '#38bdf8';
+      const primaryColor = isUrgent ? '#D9694F' : isCaution ? '#E6B866' : '#8FB59A';
 
       return {
         event,
@@ -134,7 +135,6 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
       };
     });
 
-    // When >6 points are close together in a cluster, show labels only for selected, hovered & top 3
     const clusterSizes = plotted.map((node) => {
       let count = 0;
       for (const other of plotted) {
@@ -161,14 +161,13 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
       return node.isSelected || node.isHovered || top3Ids.has(node.event.conjunction_id);
     });
 
-    // Iterative label collision avoidance with short leader lines
     const labelW = 128;
     const labelH = 18;
     const boxes = visibleForLabel.map((node) => {
       const preferLeft = node.cx > padding.left + plotWidth - 150;
       const anchor: 'start' | 'middle' | 'end' = preferLeft ? 'end' : 'start';
-      const initialX = preferLeft ? node.cx - 15 : node.cx + 15;
-      const initialY = node.cy - 8;
+      const initialX = preferLeft ? node.cx - 12 : node.cx + 12;
+      const initialY = node.cy - 6;
       return {
         id: node.event.conjunction_id,
         cx: node.cx,
@@ -239,109 +238,72 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
   const hasSelection = Boolean(selectedConjunction);
 
   return (
-    <div
-      data-transition-matrix
-      data-stagger-card
-      className="glass-fade py-2 flex flex-col justify-between relative h-full"
-    >
-      {/* Top Header & Legend */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 gap-3">
-        <div>
-          <div className="flex items-center space-x-2.5 flex-wrap gap-y-1">
-            <h2 className="type-card-title text-white">Two-Dimensional Decision Matrix</h2>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-sans font-semibold tracking-[0.06em] bg-cyan-500/15 text-cyan-200 uppercase">
-              Scientific Rule #5 Compliant
-            </span>
-          </div>
-          <p className="text-sm text-[#b4c6dc] mt-1">
-            Decoupled dimensions: Physical Miss Distance (X-axis) vs. Downstream Mission Criticality (Y-axis).
-          </p>
-        </div>
-
-        {/* Legend */}
-        <div className="flex items-center space-x-4 text-xs font-sans font-medium shrink-0">
-          <span className="flex items-center text-slate-200">
-            <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.8)] mr-1.5" />
-            Urgent Threat
-          </span>
-          <span className="flex items-center text-slate-200">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_rgba(245,158,11,0.8)] mr-1.5" />
-            Elevated Caution
-          </span>
-          <span className="flex items-center text-slate-200">
-            <span className="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.8)] mr-1.5" />
-            Routine Tracking
-          </span>
-        </div>
+    <div className="flex flex-col justify-between relative h-full space-y-5">
+      {/* Minimal Legend Above Scatter Matrix (three small 8px dots with labels) */}
+      <div className="flex flex-wrap items-center gap-6 text-[13px] font-light text-[var(--text-2)]">
+        <span className="inline-flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-[var(--risk-urgent)]" />
+          <span>Urgent threat</span>
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-[var(--risk-elevated)]" />
+          <span>Elevated caution</span>
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-[var(--risk-routine)]" />
+          <span>Routine tracking</span>
+        </span>
       </div>
 
-      <div className="divider-h" aria-hidden="true" />
-
-      {/* SVG Scatter Plot Area */}
-      <div className="relative mt-3 flex justify-start w-full overflow-x-auto">
+      {/* Warm Obsidian SVG Scatter Plot */}
+      <div
+        className="relative w-full overflow-x-auto"
+        onMouseLeave={() => {
+          setHoveredQuadrant(null);
+          setHoveredEvent(null);
+        }}
+      >
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="w-full h-auto select-none font-sans"
           role="region"
-          aria-label="Two-Dimensional Decision Matrix Scatter Chart"
+          aria-label="Close-approach risk scatter chart"
         >
-          <defs>
-            <radialGradient id="q1-glow" cx="20%" cy="20%" r="85%">
-              <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.16" />
-              <stop offset="100%" stopColor="#f43f5e" stopOpacity="0.04" />
-            </radialGradient>
-            <radialGradient id="q2-glow" cx="80%" cy="20%" r="85%">
-              <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.10" />
-              <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0.02" />
-            </radialGradient>
-            <radialGradient id="q3-glow" cx="20%" cy="80%" r="85%">
-              <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.11" />
-              <stop offset="100%" stopColor="#f59e0b" stopOpacity="0.02" />
-            </radialGradient>
-            <radialGradient id="q4-glow" cx="80%" cy="80%" r="85%">
-              <stop offset="0%" stopColor="#64748b" stopOpacity="0.06" />
-              <stop offset="100%" stopColor="#64748b" stopOpacity="0.01" />
-            </radialGradient>
-            <filter id="pointHalo" x="-80%" y="-80%" width="260%" height="260%">
-              <feGaussianBlur stdDeviation="3.2" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-
-          {/* Quadrant Background Shading */}
+          {/* Hover Hit Zones for Quadrant Labels (labels visible ONLY on hover) */}
           <rect
             x={padding.left}
             y={padding.top}
             width={Math.max(0, thresholdX - padding.left)}
             height={thresholdY - padding.top}
-            fill="url(#q1-glow)"
+            fill="transparent"
+            onMouseEnter={() => setHoveredQuadrant('q1')}
           />
           <rect
             x={thresholdX}
             y={padding.top}
             width={Math.max(0, padding.left + plotWidth - thresholdX)}
             height={thresholdY - padding.top}
-            fill="url(#q2-glow)"
+            fill="transparent"
+            onMouseEnter={() => setHoveredQuadrant('q2')}
           />
           <rect
             x={padding.left}
             y={thresholdY}
             width={Math.max(0, thresholdX - padding.left)}
             height={padding.top + plotHeight - thresholdY}
-            fill="url(#q3-glow)"
+            fill="transparent"
+            onMouseEnter={() => setHoveredQuadrant('q3')}
           />
           <rect
             x={thresholdX}
             y={thresholdY}
             width={Math.max(0, padding.left + plotWidth - thresholdX)}
             height={padding.top + plotHeight - thresholdY}
-            fill="url(#q4-glow)"
+            fill="transparent"
+            onMouseEnter={() => setHoveredQuadrant('q4')}
           />
 
-          {/* Dynamic Gridlines */}
+          {/* Subtle 1px Gridlines */}
           {xTicks.slice(1, -1).map((tick) => (
             <line
               key={`vgrid-${tick}`}
@@ -349,9 +311,9 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
               y1={padding.top}
               x2={getX(tick)}
               y2={padding.top + plotHeight}
-              stroke="rgba(148, 173, 201, 0.14)"
-              strokeDasharray="3 4"
+              stroke="rgba(237, 224, 200, 0.08)"
               strokeWidth="1"
+              pointerEvents="none"
             />
           ))}
           {[25, 75].map((yVal) => (
@@ -361,28 +323,28 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
               y1={getY(yVal)}
               x2={padding.left + plotWidth}
               y2={getY(yVal)}
-              stroke="rgba(148, 173, 201, 0.14)"
-              strokeDasharray="3 4"
+              stroke="rgba(237, 224, 200, 0.08)"
               strokeWidth="1"
+              pointerEvents="none"
             />
           ))}
 
-          {/* Retained 10 km Physical Screening Threshold Line */}
+          {/* Physical Screening Threshold Line */}
           <line
             x1={thresholdX}
             y1={padding.top}
             x2={thresholdX}
             y2={padding.top + plotHeight}
-            stroke="#22d3ee"
-            strokeOpacity="0.62"
-            strokeDasharray="5 5"
-            strokeWidth="1.5"
+            stroke="rgba(237, 224, 200, 0.22)"
+            strokeDasharray="4 4"
+            strokeWidth="1"
+            pointerEvents="none"
           />
           <text
             x={thresholdX + 6}
             y={padding.top + 14}
-            fill="#67e8f9"
-            className="text-[10px] font-data font-semibold select-none pointer-events-none"
+            fill="#A89F90"
+            className="text-[11px] font-data select-none pointer-events-none"
           >
             {MISS_DISTANCE_THRESHOLD_KM} km
           </text>
@@ -393,86 +355,75 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
             y1={thresholdY}
             x2={padding.left + plotWidth}
             y2={thresholdY}
-            stroke="#38bdf8"
-            strokeOpacity="0.5"
-            strokeDasharray="5 5"
-            strokeWidth="1.5"
+            stroke="rgba(237, 224, 200, 0.22)"
+            strokeDasharray="4 4"
+            strokeWidth="1"
+            pointerEvents="none"
           />
 
-          {/* Quadrant Labels */}
-          <text
-            x={padding.left + 12}
-            y={thresholdY - 12}
-            fill="#fda4af"
-            className="text-[11px] font-sans font-semibold tracking-wide select-none pointer-events-none"
-          >
-            Quadrant I: Critical Intervention
-          </text>
+          {/* Quadrant Labels: Shown ONLY on hover */}
+          {hoveredQuadrant === 'q1' && (
+            <text
+              x={padding.left + 12}
+              y={padding.top + 18}
+              fill="#A89F90"
+              className="text-[12px] font-light select-none pointer-events-none"
+            >
+              Critical intervention
+            </text>
+          )}
+          {hoveredQuadrant === 'q2' && (
+            <text
+              x={padding.left + plotWidth - 12}
+              y={padding.top + 18}
+              textAnchor="end"
+              fill="#A89F90"
+              className="text-[12px] font-light select-none pointer-events-none"
+            >
+              Strategic vigilance
+            </text>
+          )}
+          {hoveredQuadrant === 'q3' && (
+            <text
+              x={padding.left + 12}
+              y={padding.top + plotHeight - 12}
+              fill="#A89F90"
+              className="text-[12px] font-light select-none pointer-events-none"
+            >
+              Physical caution
+            </text>
+          )}
+          {hoveredQuadrant === 'q4' && (
+            <text
+              x={padding.left + plotWidth - 12}
+              y={padding.top + plotHeight - 12}
+              textAnchor="end"
+              fill="#A89F90"
+              className="text-[12px] font-light select-none pointer-events-none"
+            >
+              Routine monitoring
+            </text>
+          )}
 
-          <text
-            x={padding.left + plotWidth - 14}
-            y={padding.top + 22}
-            textAnchor="end"
-            fill="#7dd3fc"
-            className="text-[11px] font-sans font-semibold tracking-wide select-none pointer-events-none"
-          >
-            Quadrant II: Strategic Vigilance
-          </text>
-
-          <text
-            x={padding.left + 12}
-            y={padding.top + plotHeight - 14}
-            fill="#fcd34d"
-            className="text-[11px] font-sans font-semibold tracking-wide select-none pointer-events-none"
-          >
-            Quadrant III: Physical Caution
-          </text>
-
-          <text
-            x={padding.left + plotWidth - 14}
-            y={padding.top + plotHeight - 14}
-            textAnchor="end"
-            fill="#94adc9"
-            className="text-[11px] font-sans font-semibold tracking-wide select-none pointer-events-none"
-          >
-            Quadrant IV: Routine Monitoring
-          </text>
-
-          {/* Axes Borders */}
+          {/* Plot Axes */}
           <line
             x1={padding.left}
             y1={padding.top}
             x2={padding.left}
             y2={padding.top + plotHeight}
-            stroke="rgba(148, 173, 201, 0.35)"
-            strokeWidth="1.5"
+            stroke="rgba(237, 224, 200, 0.14)"
+            strokeWidth="1"
           />
           <line
             x1={padding.left}
             y1={padding.top + plotHeight}
             x2={padding.left + plotWidth}
             y2={padding.top + plotHeight}
-            stroke="rgba(148, 173, 201, 0.35)"
-            strokeWidth="1.5"
-          />
-          <line
-            x1={padding.left + plotWidth}
-            y1={padding.top}
-            x2={padding.left + plotWidth}
-            y2={padding.top + plotHeight}
-            stroke="rgba(148, 173, 201, 0.14)"
-            strokeWidth="1"
-          />
-          <line
-            x1={padding.left}
-            y1={padding.top}
-            x2={padding.left + plotWidth}
-            y2={padding.top}
-            stroke="rgba(148, 173, 201, 0.14)"
+            stroke="rgba(237, 224, 200, 0.14)"
             strokeWidth="1"
           />
 
-          {/* Dynamic X Axis Ticks */}
+          {/* X Axis Ticks */}
           {xTicks.map((dist) => {
             const x = getX(dist);
             const isFirst = dist === 0;
@@ -482,12 +433,12 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
                 key={`x-tick-${dist}`}
                 transform={`translate(${x}, ${padding.top + plotHeight})`}
               >
-                <line y2="5" stroke="#64748b" strokeWidth="1.5" />
+                <line y2="4" stroke="rgba(237, 224, 200, 0.18)" strokeWidth="1" />
                 <text
                   x={isFirst ? 2 : isLast ? -2 : 0}
-                  y="19"
+                  y="18"
                   textAnchor={isFirst ? 'start' : isLast ? 'end' : 'middle'}
-                  fill="#94adc9"
+                  fill="#A89F90"
                   className="text-[11px] font-data"
                 >
                   {dist} km
@@ -502,12 +453,12 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
             const isZero = crit === 0;
             return (
               <g key={`y-tick-${crit}`} transform={`translate(${padding.left}, ${y})`}>
-                <line x2="-5" stroke="#64748b" strokeWidth="1.5" />
+                <line x2="-4" stroke="rgba(237, 224, 200, 0.18)" strokeWidth="1" />
                 <text
                   x="-10"
                   y={isZero ? -4 : 4}
                   textAnchor="end"
-                  fill="#94adc9"
+                  fill="#A89F90"
                   className="text-[11px] font-data"
                 >
                   {crit}
@@ -516,29 +467,29 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
             );
           })}
 
-          {/* Axis Titles */}
+          {/* Axis Titles (sentence case) */}
           <text
             x={padding.left + plotWidth / 2}
-            y={height - 12}
+            y={height - 10}
             textAnchor="middle"
-            fill="#b4c6dc"
-            className="text-[12px] font-sans font-semibold tracking-wide"
+            fill="#A89F90"
+            className="text-[12px] font-light"
           >
-            ← Closer Separation (Higher Physical Hazard) | Physical Miss Distance (km) →
+            Physical miss distance (km)
           </text>
 
           <text
             x={-(padding.top + plotHeight / 2)}
-            y={20}
+            y={18}
             transform="rotate(-90)"
             textAnchor="middle"
-            fill="#b4c6dc"
-            className="text-[12px] font-sans font-semibold tracking-wide"
+            fill="#A89F90"
+            className="text-[12px] font-light"
           >
-            Mission Criticality Score (0-100) →
+            Mission criticality score (0–100)
           </text>
 
-          {/* Leader lines */}
+          {/* Leader Lines */}
           {nodes.map((node) => {
             const label = labelMap.get(node.event.conjunction_id);
             if (!label || !label.needsLeader) return null;
@@ -549,22 +500,20 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
                 y1={node.cy}
                 x2={label.x + (label.anchor === 'end' ? 3 : -3)}
                 y2={label.y - 3}
-                stroke={node.isSelected ? 'rgba(34, 211, 238, 0.7)' : 'rgba(148, 173, 201, 0.45)'}
+                stroke={node.isSelected ? '#E6B866' : 'rgba(237, 224, 200, 0.22)'}
                 strokeWidth="1"
-                strokeDasharray="2 2"
                 pointerEvents="none"
               />
             );
           })}
 
-          {/* Conjunction Data Points */}
+          {/* Conjunction Points (clean 8px/10px dots, no pulsing or blurred halos) */}
           {[...nodes]
             .sort(
               (a, b) => Number(a.isSelected || a.isHovered) - Number(b.isSelected || b.isHovered)
             )
             .map((node) => {
-              const { event, index, critScore, cx, cy, isSelected, isHovered, isUrgent, primaryColor } =
-                node;
+              const { event, index, critScore, cx, cy, isSelected, isHovered, primaryColor } = node;
               const isDimmed = hasSelection && !isSelected && !isHovered;
               const labelPos = labelMap.get(event.conjunction_id);
 
@@ -574,73 +523,49 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
                   tabIndex={0}
                   role="button"
                   aria-label={`Select ${event.primary_object.name} vs ${event.secondary_object.name}, miss distance ${event.miss_distance_km} km, criticality ${critScore}`}
-                  className="cursor-pointer focus:outline-none transition-opacity duration-200"
-                  opacity={isDimmed ? 0.55 : 1}
+                  className="cursor-pointer focus:outline-none transition-opacity duration-300"
+                  opacity={isDimmed ? 0.45 : 1}
                   onClick={() => onSelectConjunction(event)}
-                  onMouseEnter={() => setHoveredEvent(event)}
+                  onMouseEnter={() => {
+                    setHoveredEvent(event);
+                    const qx = event.miss_distance_km <= MISS_DISTANCE_THRESHOLD_KM;
+                    const qy = critScore >= CRITICALITY_THRESHOLD;
+                    setHoveredQuadrant(qx && qy ? 'q1' : !qx && qy ? 'q2' : qx && !qy ? 'q3' : 'q4');
+                  }}
                   onMouseLeave={() => setHoveredEvent(null)}
                   onKeyDown={(e) => handleKeyDown(e, index)}
                 >
-                  {/* Soft Halo on Every Point */}
-                  <circle
-                    cx={cx}
-                    cy={cy}
-                    r={isHovered || isSelected ? 17 : isUrgent ? 15 : 12}
-                    fill={primaryColor}
-                    fillOpacity={isUrgent ? 0.24 : 0.18}
-                    stroke={primaryColor}
-                    strokeWidth="1"
-                    strokeOpacity="0.45"
-                  />
-
-                  {/* Selected Point Pulsing Ring */}
                   {isSelected && (
-                    <>
-                      <circle
-                        cx={cx}
-                        cy={cy}
-                        r={23}
-                        fill="none"
-                        stroke="#22d3ee"
-                        strokeWidth="2"
-                        strokeOpacity="0.85"
-                        className="animate-ring-pulse"
-                      />
-                      <circle
-                        cx={cx}
-                        cy={cy}
-                        r={16}
-                        fill="none"
-                        stroke="#67e8f9"
-                        strokeWidth="1.5"
-                        strokeDasharray="4 3"
-                      />
-                    </>
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={11}
+                      fill="none"
+                      stroke="#E6B866"
+                      strokeWidth="1.25"
+                    />
                   )}
 
-                  {/* Main Point Circle */}
                   <circle
                     cx={cx}
                     cy={cy}
-                    r={isSelected ? 8.5 : isHovered ? 8 : 6.5}
+                    r={isSelected ? 5.5 : isHovered ? 5 : 4}
                     fill={primaryColor}
-                    stroke="#ffffff"
-                    strokeWidth={isSelected ? '2.2' : '1.75'}
-                    filter="url(#pointHalo)"
+                    stroke="#080605"
+                    strokeWidth="1"
                   />
 
-                  {/* De-collided Satellite Name Label */}
                   {labelPos && (
                     <text
                       x={labelPos.x}
                       y={labelPos.y}
                       textAnchor={labelPos.anchor}
-                      fill={isSelected ? '#67e8f9' : '#f1f5f9'}
-                      className="font-sans text-[11px] font-semibold tracking-tight select-none"
+                      fill={isSelected ? '#E6B866' : '#EDE6D8'}
+                      className="text-[11px] font-light select-none"
                       style={{
                         paintOrder: 'stroke',
-                        stroke: 'rgba(3, 7, 18, 0.85)',
-                        strokeWidth: 3.5,
+                        stroke: '#080605',
+                        strokeWidth: 3,
                         strokeLinejoin: 'round',
                       }}
                     >
@@ -652,31 +577,29 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
             })}
         </svg>
 
-        {/* Hover Tooltip */}
+        {/* Minimal Hover Tooltip */}
         {hoveredEvent && (
-          <div className="glass-fade-popover absolute top-3 right-5 p-3.5 text-xs max-w-xs z-20 pointer-events-none">
-            <div className="font-body font-semibold text-cyan-200 text-sm">
-              {hoveredEvent.primary_object.name}
-            </div>
-            <div className="text-[#94adc9] text-xs font-sans">
+          <div className="panel-warm absolute top-2 right-4 p-3.5 text-[13px] max-w-xs z-[75] pointer-events-none space-y-1.5 fade-in-load">
+            <div className="text-[var(--gold)] font-normal">{hoveredEvent.primary_object.name}</div>
+            <div className="text-[var(--text-2)] text-[12px]">
               vs. {hoveredEvent.secondary_object.name}
             </div>
-            <div className="mt-2.5 space-y-1.5 text-slate-200 text-xs">
+            <div className="pt-1 space-y-1 text-[12px]">
               <div className="flex justify-between gap-4">
-                <span className="text-[#94adc9]">Miss distance:</span>
-                <span className="text-cyan-300 font-data font-semibold">
+                <span className="text-[var(--text-2)]">Miss distance</span>
+                <span className="text-[var(--text)] font-data">
                   {formatDistance(hoveredEvent.miss_distance_km)}
                 </span>
               </div>
               <div className="flex justify-between gap-4">
-                <span className="text-[#94adc9]">Relative speed:</span>
-                <span className="text-white font-data font-semibold">
+                <span className="text-[var(--text-2)]">Relative velocity</span>
+                <span className="text-[var(--text)] font-data">
                   {formatVelocity(hoveredEvent.relative_velocity_km_s)}
                 </span>
               </div>
               <div className="flex justify-between gap-4">
-                <span className="text-[#94adc9]">Mission criticality:</span>
-                <span className="text-rose-300 font-data font-semibold">
+                <span className="text-[var(--text-2)]">Mission criticality</span>
+                <span className="text-[var(--text)] font-data">
                   {satellites.find((s) =>
                     isSameSatellite(s.noradId, hoveredEvent.primary_object.norad_id)
                   )?.criticality.score || 50}{' '}
@@ -684,43 +607,32 @@ export const RiskMatrix2D: React.FC<RiskMatrix2DProps> = ({
                 </span>
               </div>
               <div className="flex justify-between gap-4">
-                <span className="text-[#94adc9]">TCA:</span>
-                <span className="text-slate-100 font-data">
+                <span className="text-[var(--text-2)]">TCA</span>
+                <span className="text-[var(--text)] font-data">
                   {formatUTC(hoveredEvent.tca).substring(0, 16)} UTC
                 </span>
               </div>
-            </div>
-            <div className="divider-h my-2.5" aria-hidden="true" />
-            <div className="text-[11px] text-cyan-300 font-sans">
-              Click node to inspect full telemetry in right panel
             </div>
           </div>
         )}
       </div>
 
-      {/* Dynamic Scale Hint + Threshold Note Caption */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-[#94adc9] mt-3">
-        <span className="font-sans">
-          X-axis dynamically scaled{' '}
-          <span className="font-data text-cyan-300">0–{xMax} km</span> to fit all{' '}
-          <span className="font-data text-slate-200">{conjunctions.length}</span> points (
-          <span className="font-data">{MISS_DISTANCE_THRESHOLD_KM} km</span> threshold shown)
-          {hiddenLabelCount > 0 ? ' • Hover or select clustered points for labels' : ''}.
-        </span>
-        <span className="font-sans italic text-[#94adc9]">
-          Screening thresholds are operator-defined and adjustable
-        </span>
-      </div>
-
-      <div className="divider-h my-4" aria-hidden="true" />
-
-      {/* Bottom Operational Guideline (Borderless) */}
-      <div className="flex items-start space-x-3 text-xs sm:text-sm text-[#b4c6dc]">
-        <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" strokeWidth={1.6} />
-        <p className="leading-relaxed">
-          <span className="font-semibold text-slate-100">Operational Guideline:</span> High mission criticality increases the urgency of operator intervention, but does not alter orbital mechanics or collision probability. Both axes must be investigated independently during conjunction evaluation.
-        </p>
-      </div>
+      {/* Explanatory Notes Collapsed Into "About this chart +" */}
+      <DetailsToggle label="About this chart">
+        <div className="space-y-2 text-[13px] font-light text-[var(--text-2)] border-t border-[var(--line)] pt-4">
+          <p>
+            X-axis dynamically scaled 0–{xMax} km to fit all {conjunctions.length} screened events ({MISS_DISTANCE_THRESHOLD_KM} km physical threshold marked).
+          </p>
+          {hiddenLabelCount > 0 && (
+            <p>
+              Hover or click any clustered node to reveal its label and encounter telemetry.
+            </p>
+          )}
+          <p>
+            Screening thresholds are operator-defined and adjustable. Physical separation and mission criticality are plotted on independent axes.
+          </p>
+        </div>
+      </DetailsToggle>
     </div>
   );
 };

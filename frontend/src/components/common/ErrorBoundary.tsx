@@ -37,26 +37,25 @@ export class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 my-12">
-          <div className="glass-fade w-full max-w-xl ml-0 py-6 pl-5 border-l-2 border-l-rose-400/80 text-left space-y-4">
-            <AlertTriangle className="w-7 h-7 text-rose-300" strokeWidth={1.5} />
-            <h3 className="type-card-title text-white">
-              Telemetry Rendering Interrupted
-            </h3>
-            <p className="text-sm text-[#b4c6dc] max-w-md leading-relaxed">
-              An unexpected error occurred while rendering the {this.props.pageName || 'view'}. Scientific telemetry safely falls back to standard procedures.
+        <div className="w-full max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 my-12">
+          <div className="w-full max-w-xl ml-0 py-6 pl-5 border-l border-[var(--risk-urgent)] text-left space-y-4">
+            <AlertTriangle className="w-6 h-6 text-[var(--risk-urgent)]" strokeWidth={1.5} />
+            <h3 className="type-card-title">Telemetry rendering interrupted</h3>
+            <p className="text-[14px] text-[var(--text-2)] max-w-md leading-relaxed">
+              An unexpected error occurred while rendering {this.props.pageName || 'this section'}. Scientific telemetry safely falls back to standard procedures.
             </p>
             {this.state.error?.message && (
-              <div className="py-2 text-xs font-data text-rose-300 break-words">
+              <div className="py-2 text-[13px] font-data text-[var(--risk-urgent)] break-words">
                 {this.state.error.message}
               </div>
             )}
             <button
+              type="button"
               onClick={this.handleRetry}
-              className="btn-action-line inline-flex items-center space-x-2 text-sm"
+              className="btn-action-line inline-flex items-center space-x-2 text-[14px]"
             >
-              <RefreshCw className="w-4 h-4" />
-              <span>Retry Telemetry</span>
+              <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <span>Retry telemetry</span>
             </button>
           </div>
         </div>

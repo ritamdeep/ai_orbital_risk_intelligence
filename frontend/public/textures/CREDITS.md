@@ -6,6 +6,6 @@ All Earth surface, night-lights, topography, ocean specular, and cloud textures 
 - **Night Lights Map (`earth_night_2048.jpg`):** NASA Earth Observatory — *Black Marble* (Suomi NPP VIIRS). Public Domain.
 - **Topography Normal Map (`earth_normal_2048.jpg`):** Derived from NASA SRTM / GTOPO30 global elevation datasets. Public Domain.
 - **Ocean Specular Mask (`earth_specular_2048.jpg`):** Derived from NASA Blue Marble land/water mask. Public Domain.
-- **Cloud Layer (`earth_clouds_1024.png`):** Derived from NASA Visible Earth global cloud mosaic. Public Domain.
+- **Cloud Layer (`earth_clouds_4096.png`):** 4096×2048 equirectangular global cloud map derived from NASA Visible Earth MODIS cloud datasets (via Solar System Scope CC BY 4.0 / Wikimedia Commons) + `earth_clouds_1024.png` legacy asset.
 
 Reference package: [three.js planet texture examples](https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets) (MIT / NASA Public Domain imagery).

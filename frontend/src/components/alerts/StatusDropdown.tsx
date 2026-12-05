@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { InvestigationStatus } from '../../types/common';
-import { ChevronDown, Check } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 
 interface StatusDropdownProps {
   status: InvestigationStatus;
@@ -10,31 +10,23 @@ interface StatusDropdownProps {
 
 const STATUS_CONFIG: Record<
   InvestigationStatus,
-  { label: string; dotColor: string; textColor: string; pillTint: string }
+  { label: string; dotColor: string }
 > = {
   UNREVIEWED: {
     label: 'Unreviewed',
-    dotColor: 'bg-slate-300',
-    textColor: 'text-slate-200',
-    pillTint: '',
+    dotColor: 'bg-[var(--text-2)]',
   },
   UNDER_EVALUATION: {
     label: 'Under Evaluation',
-    dotColor: 'bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.8)]',
-    textColor: 'text-amber-200',
-    pillTint: 'bg-amber-500/10',
+    dotColor: 'bg-[var(--risk-elevated)]',
   },
   MONITORING: {
     label: 'Monitoring',
-    dotColor: 'bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.8)]',
-    textColor: 'text-cyan-200',
-    pillTint: 'bg-cyan-500/10',
+    dotColor: 'bg-[var(--risk-routine)]',
   },
   DISMISSED: {
     label: 'Dismissed',
-    dotColor: 'bg-slate-500',
-    textColor: 'text-[#94adc9]',
-    pillTint: '',
+    dotColor: 'bg-[var(--text-3)]',
   },
 };
 
@@ -60,12 +52,6 @@ export const StatusDropdown: React.FC<StatusDropdownProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen]);
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      setIsOpen(false);
-    }
-  };
-
   const statuses: InvestigationStatus[] = [
     'UNREVIEWED',
     'UNDER_EVALUATION',
@@ -77,7 +63,7 @@ export const StatusDropdown: React.FC<StatusDropdownProps> = ({
     <div
       className="relative inline-block text-left"
       ref={containerRef}
-      onKeyDown={handleKeyDown}
+      onKeyDown={(e) => e.key === 'Escape' && setIsOpen(false)}
     >
       <button
         type="button"
@@ -86,50 +72,46 @@ export const StatusDropdown: React.FC<StatusDropdownProps> = ({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={`Current status: ${current.label}. Click to change status.`}
-        className={`glass-fade-pill flex items-center space-x-2 px-3.5 py-2 text-xs font-sans font-medium transition-all duration-200 ${current.pillTint}`}
+        className="link-shift inline-flex items-center gap-2 border-b border-[var(--line)] pb-1 text-[13px] font-light text-[var(--text)]"
       >
         <span className={`w-2 h-2 rounded-full ${current.dotColor} shrink-0`} />
-        <span className={current.textColor}>{current.label}</span>
+        <span>{current.label}</span>
         <ChevronDown
-          className={`w-3.5 h-3.5 text-[#94adc9] transition-transform duration-200 ${
-            isOpen ? 'rotate-180' : ''
+          className={`w-3.5 h-3.5 text-[var(--text-2)] transition-transform duration-300 ${
+            isOpen ? 'rotate-180 text-[var(--gold)]' : ''
           }`}
+          strokeWidth={1.5}
         />
       </button>
 
-      {isOpen && (
-        <div
-          role="listbox"
-          className="glass-fade-popover absolute right-0 mt-2 w-48 z-50 py-1.5"
-        >
-          {statuses.map((s) => {
-            const item = STATUS_CONFIG[s];
-            const isSelected = s === status;
-            return (
-              <button
-                key={s}
-                role="option"
-                aria-selected={isSelected}
-                onClick={() => {
-                  onChange(s);
-                  setIsOpen(false);
-                }}
-                className={`w-full flex items-center justify-between px-3.5 py-2 text-xs font-sans transition-colors ${
-                  isSelected
-                    ? 'row-selected-fade text-cyan-200 font-semibold'
-                    : 'border-l-2 border-l-transparent text-slate-200 row-hover-fade hover:text-white'
-                }`}
-              >
-                <div className="flex items-center space-x-2">
-                  <span className={`w-2 h-2 rounded-full ${item.dotColor} shrink-0`} />
-                  <span className={item.textColor}>{item.label}</span>
-                </div>
-                {isSelected && <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <div
+        role="listbox"
+        data-open={isOpen ? 'true' : 'false'}
+        className="panel-warm overlay-menu absolute left-0 mt-2 w-48 z-[80] py-1 divide-y divide-[var(--line)]"
+      >
+        {statuses.map((s) => {
+          const item = STATUS_CONFIG[s];
+          const isSelected = s === status;
+          return (
+            <button
+              key={s}
+              type="button"
+              role="option"
+              aria-selected={isSelected}
+              onClick={() => {
+                onChange(s);
+                setIsOpen(false);
+              }}
+              className={`menu-item-warm w-full flex items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-light ${
+                isSelected ? 'text-[var(--gold)]' : 'text-[var(--text)]'
+              }`}
+            >
+              <span className={`w-2 h-2 rounded-full ${item.dotColor} shrink-0`} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 };

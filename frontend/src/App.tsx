@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Navbar, NavPage } from './components/layout/Navbar';
 import { SectionShell } from './components/layout/SectionShell';
 import { SectionProgressRail, CONTINUOUS_SECTIONS } from './components/layout/SectionProgressRail';
 import { StarField } from './components/common/StarField';
+import { Globe3DView, Globe3DViewHandle, GlobeZoomLimits } from './components/monitoring/Globe3DView';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { OverviewDashboard } from './components/overview/OverviewDashboard';
 import { SatelliteIntelligenceView } from './components/satellite/SatelliteIntelligenceView';
@@ -20,22 +19,10 @@ import {
 import {
   SmoothScrollProvider,
   useSmoothScroll,
-  easeInOutCubic,
 } from './context/SmoothScrollProvider';
 import { SCIENTIFIC_DISCLAIMERS } from './constants/disclaimers';
-import { Info, AlertCircle, RefreshCw, Satellite as SatelliteIcon } from 'lucide-react';
-
-gsap.registerPlugin(ScrollTrigger);
 
 const VALID_SECTIONS = new Set<NavPage>(['overview', 'satellites', 'risk', 'impact', 'alerts']);
-
-const SECTION_BG_TINTS: Record<NavPage, string> = {
-  overview: '#081936',    // Deep space navy
-  satellites: '#1f1448',  // Indigo-violet
-  risk: '#1d1038',        // Deep purple-navy
-  impact: '#082b38',      // Teal-navy
-  alerts: '#2e1020',      // Dark space with warm coral tint
-};
 
 function updateHashSilently(sectionId: NavPage): void {
   if (typeof window === 'undefined') return;
@@ -58,19 +45,27 @@ const AppContent: React.FC = () => {
     return params.has('design-system') || params.get('test') === 'typography';
   });
 
+  const activeSectionRef = useRef<NavPage>(activeSection);
+  activeSectionRef.current = activeSection;
   const mainContainerRef = useRef<HTMLDivElement | null>(null);
   const initialHashAppliedRef = useRef<boolean>(false);
   const programmaticScrollRef = useRef<boolean>(false);
   const programmaticTimerRef = useRef<number | null>(null);
 
-  const { scrollTo, refresh } = useSmoothScroll();
+  const [showOrbits, setShowOrbits] = useState<boolean>(true);
+  const [showDebris, setShowDebris] = useState<boolean>(true);
+  const [autoRotate, setAutoRotate] = useState<boolean>(true);
+  const [zoomLimits, setZoomLimits] = useState<GlobeZoomLimits>({ atMin: false, atMax: false });
+  const [isGlobePanelOpen, setIsGlobePanelOpen] = useState<boolean>(false);
+  const globeRef = useRef<Globe3DViewHandle | null>(null);
+
+  const { scrollTo } = useSmoothScroll();
 
   const {
     satellites,
     objects,
     conjunctions,
     selectedNoradId,
-    selectedSatellite,
     selectedObject,
     selectedConjunction,
     selectedMissionProfile,
@@ -90,7 +85,6 @@ const AppContent: React.FC = () => {
     (c) => c.investigation_status === 'UNREVIEWED' || c.investigation_status === 'UNDER_EVALUATION'
   ).length;
 
-  // Smooth-scroll via Lenis (1.2s, ease-in-out) and update hash without jumping
   const scrollToSection = useCallback(
     (sectionId: NavPage, immediate = false) => {
       if (showDesignSystem) {
@@ -105,7 +99,7 @@ const AppContent: React.FC = () => {
         window.requestAnimationFrame(() => {
           const el = document.getElementById(sectionId);
           if (el) {
-            scrollTo(el, { offset: -64, duration: 1.2, easing: easeInOutCubic, immediate });
+            scrollTo(el, { immediate });
           }
         });
         setActiveSection(sectionId);
@@ -115,32 +109,27 @@ const AppContent: React.FC = () => {
       const targetEl = document.getElementById(sectionId);
       if (!targetEl) return;
 
+      programmaticScrollRef.current = true;
       setActiveSection(sectionId);
       updateHashSilently(sectionId);
 
-      // Briefly guard against intermediate ScrollTriggers overwriting activeSection mid-flight
-      programmaticScrollRef.current = true;
       if (programmaticTimerRef.current !== null) {
         window.clearTimeout(programmaticTimerRef.current);
       }
+
+      // Smooth native scroll using CSS scroll-margin-top: 96px (never fades Earth or sections abruptly)
+      scrollTo(targetEl, { immediate });
+
       programmaticTimerRef.current = window.setTimeout(
         () => {
           programmaticScrollRef.current = false;
         },
-        immediate ? 100 : 1280
+        immediate ? 120 : 1050
       );
-
-      scrollTo(targetEl, {
-        offset: -64,
-        duration: 1.2,
-        easing: easeInOutCubic,
-        immediate,
-      });
     },
     [showDesignSystem, scrollTo]
   );
 
-  // Clean up programmatic scroll timer on unmount
   useEffect(() => {
     return () => {
       if (programmaticTimerRef.current !== null) {
@@ -149,278 +138,85 @@ const AppContent: React.FC = () => {
     };
   }, []);
 
-  // Master continuous-scroll choreography: active tracking, single --bg-tint scrub, and apt transitions
   useEffect(() => {
     if (loading || error || showDesignSystem) return;
-    const root = mainContainerRef.current;
-    if (!root) return;
 
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const isDesktop = window.innerWidth >= 1024;
-
-    const ctx = gsap.context(() => {
-      // 1. Active link highlighting + silent URL hash sync per section
-      CONTINUOUS_SECTIONS.forEach(({ id }) => {
-        const sectionEl = document.getElementById(id);
-        if (!sectionEl) return;
-
-        ScrollTrigger.create({
-          trigger: sectionEl,
-          start: 'top 45%',
-          end: 'bottom 45%',
-          onEnter: () => {
-            if (!programmaticScrollRef.current) {
-              setActiveSection(id);
-              updateHashSilently(id);
-            }
-            if (prefersReduced) {
-              document.documentElement.style.setProperty('--bg-tint', SECTION_BG_TINTS[id]);
-            }
-          },
-          onEnterBack: () => {
-            if (!programmaticScrollRef.current) {
-              setActiveSection(id);
-              updateHashSilently(id);
-            }
-            if (prefersReduced) {
-              document.documentElement.style.setProperty('--bg-tint', SECTION_BG_TINTS[id]);
-            }
-          },
-        });
-      });
-
-      // 2. Single CSS variable (--bg-tint) scrubbed across sections as each enters
-      if (!prefersReduced) {
-        gsap.set(document.documentElement, { '--bg-tint': SECTION_BG_TINTS.overview });
-
-        const transitions: { id: NavPage; from: string; to: string }[] = [
-          { id: 'satellites', from: SECTION_BG_TINTS.overview, to: SECTION_BG_TINTS.satellites },
-          { id: 'risk', from: SECTION_BG_TINTS.satellites, to: SECTION_BG_TINTS.risk },
-          { id: 'impact', from: SECTION_BG_TINTS.risk, to: SECTION_BG_TINTS.impact },
-          { id: 'alerts', from: SECTION_BG_TINTS.impact, to: SECTION_BG_TINTS.alerts },
-        ];
-
-        transitions.forEach(({ id, from, to }) => {
-          const el = document.getElementById(id);
-          if (!el) return;
-          gsap.fromTo(
-            document.documentElement,
-            { '--bg-tint': from },
-            {
-              '--bg-tint': to,
-              ease: 'none',
-              immediateRender: false,
-              scrollTrigger: {
-                trigger: el,
-                start: 'top 92%',
-                end: 'top 25%',
-                scrub: 0.6,
-              },
-            }
-          );
-        });
-      }
-
-      // 3. Overview -> Satellites: ONLY pin & scrub transition (desktop + non-reduced-motion)
-      // Globe scales down and drifts left while Satellite Catalogue slides in from the right
-      const overviewEl = document.getElementById('overview');
-      const globeEl = overviewEl?.querySelector<HTMLElement>('[data-transition-globe]');
-      const satellitesEl = document.getElementById('satellites');
-      const catalogueEl = satellitesEl?.querySelector<HTMLElement>('[data-transition-catalogue]');
-
-      if (!prefersReduced && isDesktop && overviewEl && globeEl) {
-        gsap.to(globeEl, {
-          scale: 0.58,
-          xPercent: -48,
-          yPercent: 4,
-          opacity: 0.55,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: overviewEl,
-            start: 'top 64px',
-            end: '+=55%',
-            pin: true,
-            pinSpacing: true,
-            scrub: 0.5,
-            anticipatePin: 1,
-          },
-        });
-      }
-
-      if (satellitesEl && catalogueEl) {
-        if (prefersReduced) {
-          gsap.fromTo(
-            catalogueEl,
-            { opacity: 0 },
-            {
-              opacity: 1,
-              duration: 0.45,
-              scrollTrigger: { trigger: satellitesEl, start: 'top 85%', once: true },
-            }
-          );
-        } else {
-          gsap.fromTo(
-            catalogueEl,
-            { x: 72, opacity: 0, willChange: 'transform, opacity' },
-            {
-              x: 0,
-              opacity: 1,
-              duration: 0.85,
-              ease: 'power3.out',
-              clearProps: 'willChange',
-              scrollTrigger: {
-                trigger: satellitesEl,
-                start: 'top 82%',
-                once: true,
-              },
-            }
-          );
-        }
-      }
-
-      // 4. Satellites -> Risk: Selected satellite's data card shrinks into Risk section header as context
-      const riskEl = document.getElementById('risk');
-      const riskContextEl = riskEl?.querySelector<HTMLElement>('[data-transition-risk-context]');
-      if (riskEl && riskContextEl && !prefersReduced) {
-        gsap.fromTo(
-          riskContextEl,
-          { scale: 1.22, y: -26, opacity: 0, willChange: 'transform, opacity' },
-          {
-            scale: 1,
-            y: 0,
-            opacity: 1,
-            duration: 0.72,
-            ease: 'power3.out',
-            clearProps: 'willChange',
-            scrollTrigger: {
-              trigger: riskEl,
-              start: 'top 84%',
-              once: true,
-            },
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (programmaticScrollRef.current) return;
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible.length > 0) {
+          const id = visible[0].target.id as NavPage;
+          if (VALID_SECTIONS.has(id)) {
+            setActiveSection(id);
+            updateHashSilently(id);
           }
-        );
-      }
-
-      // 5. Risk -> Impact: Decision-matrix chart fades back while CriticalityGauge counts up
-      const impactEl = document.getElementById('impact');
-      const matrixEl = riskEl?.querySelector<HTMLElement>('[data-transition-matrix]');
-      if (impactEl && matrixEl && !prefersReduced) {
-        gsap.to(matrixEl, {
-          opacity: 0.42,
-          scale: 0.96,
-          ease: 'none',
-          immediateRender: false,
-          scrollTrigger: {
-            trigger: impactEl,
-            start: 'top 85%',
-            end: 'top 30%',
-            scrub: 0.5,
-          },
-        });
-      }
-
-      // 6. Impact -> Alerts: Alert rows rise in one by one
-      const alertsEl = document.getElementById('alerts');
-      if (alertsEl) {
-        const alertRows = Array.from(
-          alertsEl.querySelectorAll<HTMLElement>('[data-alert-row]')
-        ).slice(0, 12);
-
-        if (alertRows.length > 0 && !prefersReduced) {
-          gsap.fromTo(
-            alertRows,
-            { y: 28, opacity: 0, willChange: 'transform, opacity' },
-            {
-              y: 0,
-              opacity: 1,
-              duration: 0.55,
-              ease: 'power3.out',
-              stagger: 0.055,
-              clearProps: 'willChange',
-              scrollTrigger: {
-                trigger: alertsEl,
-                start: 'top 78%',
-                once: true,
-              },
-            }
-          );
         }
-      }
-    }, root);
+      },
+      { rootMargin: '-30% 0px -45% 0px', threshold: [0.05, 0.25, 0.5] }
+    );
 
-    // Refresh ScrollTrigger after async data load & once Google Fonts settle
-    const refreshId = window.setTimeout(() => {
-      ScrollTrigger.refresh();
-
-      // Honor URL hash on initial load (e.g. /#risk or /?satellite=62701#impact)
-      if (!initialHashAppliedRef.current && typeof window !== 'undefined') {
-        initialHashAppliedRef.current = true;
-        const hashId = window.location.hash.replace('#', '') as NavPage;
-        if (VALID_SECTIONS.has(hashId) && hashId !== 'overview') {
-          scrollToSection(hashId, true);
-        }
-      }
-    }, 120);
-
-    document.fonts?.ready?.then(() => {
-      ScrollTrigger.refresh();
+    CONTINUOUS_SECTIONS.forEach(({ id }) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
     });
 
-    const handleResize = () => refresh();
-    window.addEventListener('resize', handleResize);
+    if (!initialHashAppliedRef.current && typeof window !== 'undefined') {
+      initialHashAppliedRef.current = true;
+      const hashId = window.location.hash.replace('#', '') as NavPage;
+      if (VALID_SECTIONS.has(hashId) && hashId !== 'overview') {
+        window.setTimeout(() => scrollToSection(hashId, true), 80);
+      }
+    }
 
     return () => {
-      window.clearTimeout(refreshId);
-      window.removeEventListener('resize', handleResize);
-      ctx.revert();
+      observer.disconnect();
     };
-  }, [loading, error, showDesignSystem, scrollToSection, refresh]);
+  }, [loading, error, showDesignSystem, scrollToSection]);
 
-  // Contextual selected satellite context indicator seated in the Risk section header (no hard box)
-  const riskContextHeaderCard = (selectedSatellite || selectedObject) && (
-    <div
-      data-transition-risk-context
-      className="glass-fade inline-flex items-center gap-4 px-3 py-2 border-l-2 border-l-cyan-400"
-    >
-      <SatelliteIcon className="w-5 h-5 text-cyan-300 shrink-0" strokeWidth={1.5} />
-      <div className="min-w-0">
-        <div className="eyebrow !text-[9px] text-cyan-300">ACTIVE TARGET CONTEXT</div>
-        <div className="flex items-center gap-2 mt-0.5">
-          <span className="font-body text-base font-semibold uppercase tracking-[0.04em] text-white truncate">
-            {selectedSatellite?.name || selectedObject?.name}
-          </span>
-          <span className="font-mono text-xs text-[#8fa3c4]">
-            #{selectedSatellite?.noradId || selectedObject?.norad_id}
-          </span>
-        </div>
-      </div>
-      {selectedSatellite && (
-        <div className="pl-4 flex items-center gap-4 shrink-0">
-          <div className="divider-v h-8" aria-hidden="true" />
-          <div className="text-left">
-            <div className="font-mono text-[10px] uppercase text-[#8fa3c4]">Crit</div>
-            <div className="font-mono text-sm font-semibold text-cyan-300 tabular-nums">
-              {selectedSatellite.criticality.score}/100
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  const activeGlobeObject =
+    selectedObject || objects.find((o) => o.norad_id === 44431) || objects[0] || null;
 
   return (
-    <div className="min-h-screen bg-transparent text-slate-100 flex flex-col font-sans relative overflow-x-clip">
-      {/* Fixed Ambient Orbs + Vignette + Noise + Denser 4-Layer Animated Starfield */}
-      <StarField warpTrigger={showDesignSystem ? 'design-system' : activeSection} />
+    <div className="min-h-screen bg-transparent text-[var(--text-2)] flex flex-col font-sans relative overflow-x-clip">
+      {/* Unified Fixed Atmosphere & Transparent Starfield (z-0, single viewport-wide layer) */}
+      <div className="atmosphere" aria-hidden="true">
+        <div className="atmosphere-sun" />
+        <div className="atmosphere-grade" />
+        <div className="atmosphere-vignette" />
+        <div className="film-grain" />
+      </div>
+      <StarField />
 
-      {/* Top Navigation Bar (Anchor Links + Smooth Sliding Underline + Outlined Hover-Fill CTA) */}
+      {/* Persistent Fixed Full-Viewport 3D Earth Scene: ALWAYS mounted and running across all pages */}
+      {!showDesignSystem && (
+        <Globe3DView
+          ref={globeRef}
+          objects={objects}
+          conjunctions={conjunctions}
+          selectedObject={activeGlobeObject}
+          onSelectObject={(obj) => {
+            selectSatellite(obj.norad_id);
+            setIsGlobePanelOpen(true);
+          }}
+          showOrbits={showOrbits}
+          showDebris={showDebris}
+          autoRotate={autoRotate}
+          interactive={activeSection === 'overview' && !loading && !error && !dossierConjunction}
+          onZoomLimitsChange={setZoomLimits}
+        />
+      )}
+
+      {/* Minimal Header */}
       <Navbar
         currentPage={activeSection}
         onSelectPage={(page) => scrollToSection(page)}
         activeAlertCount={activeAlertCount}
       />
 
-      {/* Right-Edge Slim Vertical Progress Rail (5 dots + tooltips) */}
+      {/* Tiny Warm Dot Progress Rail */}
       {!showDesignSystem && !loading && !error && (
         <SectionProgressRail
           activeSection={activeSection}
@@ -428,51 +224,47 @@ const AppContent: React.FC = () => {
         />
       )}
 
-      {/* Main Content Area */}
-      <main ref={mainContainerRef} className="flex-1 w-full relative z-10 flex flex-col">
+      {/* Main Content (pointer-events-none wrapper lets clicks/drags reach persistent Earth hit layer on Overview) */}
+      <main
+        ref={mainContainerRef}
+        className="flex-1 w-full relative z-[1] flex flex-col pointer-events-none"
+      >
         {showDesignSystem ? (
-          <DesignSystemTestPage onExitTestPage={() => scrollToSection('overview', true)} />
+          <div className="pointer-events-auto">
+            <DesignSystemTestPage onExitTestPage={() => scrollToSection('overview', true)} />
+          </div>
         ) : loading ? (
-          <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col items-start justify-center h-96 space-y-4">
-            <div className="w-12 h-12 border-4 border-cyan-400 border-t-transparent rounded-full animate-spin shadow-glow-cyan-strong" />
-            <div className="text-left space-y-1.5">
-              <p className="type-label text-cyan-300">
-                Synchronizing Live Orbital &amp; Mission Feeds...
-              </p>
-              <p className="text-sm text-[#b4c6dc] font-sans">
-                Connecting to Orbital Risk (port 8000) &amp; Mission Intelligence (port 8001)
-              </p>
-            </div>
+          <div className="pointer-events-auto w-full max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 flex flex-col items-start justify-center h-96 space-y-3">
+            <p className="text-[14px] text-[var(--gold)] font-light">
+              Synchronizing orbital and mission telemetry...
+            </p>
+            <p className="text-[13px] text-[var(--text-2)] font-light">
+              Connecting to Orbital Risk and Mission Intelligence services.
+            </p>
           </div>
         ) : error ? (
-          <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 my-16">
-            <div className="glass-fade flex flex-col items-start justify-start py-6 pl-5 border-l-2 border-l-rose-400/80 max-w-lg ml-0 space-y-4 text-left">
-              <AlertCircle className="w-8 h-8 text-rose-400" strokeWidth={1.5} />
-              <h3 className="type-card-title text-white">Connection Error</h3>
-              <p className="text-sm text-slate-200 leading-relaxed">{error}</p>
+          <div className="pointer-events-auto w-full max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 my-16">
+            <div className="py-6 pl-5 border-l border-[var(--risk-urgent)] max-w-lg space-y-4 text-left">
+              <h3 className="type-card-title">Connection error</h3>
+              <p className="text-[14px] text-[var(--text-2)] leading-relaxed">{error}</p>
               <button
                 onClick={() => refetchAll()}
-                className="btn-action-line inline-flex items-center space-x-2 text-sm"
+                className="btn-action-line text-[14px]"
               >
-                <RefreshCw className="w-4 h-4" />
-                <span>Retry Telemetry Feed</span>
+                Retry telemetry feed
               </button>
             </div>
           </div>
         ) : (
           <div className="w-full flex flex-col">
-            {/* 01 / 05 — OVERVIEW */}
+            {/* PAGE 1: OVERVIEW */}
             <SectionShell
               id="overview"
-              indexLabel="01 / 05"
-              eyebrowTag="LIVE ORBITAL DOMAIN AWARENESS"
-              heading={['ORBITAL OVERVIEW']}
+              heading="Orbital Overview"
               headingAs="h1"
-              immediateHeading
-              disableExitParallax
-              className="pt-6 sm:pt-8 pb-10 sm:pb-14"
+              className="!pb-6 sm:!pb-8"
             >
-              <ErrorBoundary pageName="Overview Dashboard">
+              <ErrorBoundary pageName="Overview">
                 <OverviewDashboard
                   objects={objects}
                   conjunctions={conjunctions}
@@ -481,18 +273,24 @@ const AppContent: React.FC = () => {
                   onSelectObject={(obj) => selectSatellite(obj.norad_id)}
                   onSelectConjunction={(conj) => selectConjunction(conj)}
                   onNavigate={(page) => scrollToSection(page)}
+                  showOrbits={showOrbits}
+                  onToggleOrbits={() => setShowOrbits((v) => !v)}
+                  showDebris={showDebris}
+                  onToggleDebris={() => setShowDebris((v) => !v)}
+                  autoRotate={autoRotate}
+                  onToggleAutoRotate={() => setAutoRotate((v) => !v)}
+                  zoomLimits={zoomLimits}
+                  onZoomIn={() => globeRef.current?.zoomIn()}
+                  onZoomOut={() => globeRef.current?.zoomOut()}
+                  isPanelOpen={isGlobePanelOpen}
+                  onSetPanelOpen={setIsGlobePanelOpen}
                 />
               </ErrorBoundary>
             </SectionShell>
 
-            {/* 02 / 05 — SATELLITE INTELLIGENCE */}
-            <SectionShell
-              id="satellites"
-              indexLabel="02 / 05"
-              eyebrowTag="CATALOGUE · CAPABILITIES · CRITICALITY"
-              heading={['SATELLITE INTELLIGENCE']}
-            >
-              <ErrorBoundary pageName="Satellite Intelligence">
+            {/* PAGE 2: SATELLITES */}
+            <SectionShell id="satellites" heading="Satellite Intelligence">
+              <ErrorBoundary pageName="Satellites">
                 <SatelliteIntelligenceView
                   initialSatelliteNoradId={selectedNoradId}
                   onNavigate={(page, satNoradId) => {
@@ -503,15 +301,9 @@ const AppContent: React.FC = () => {
               </ErrorBoundary>
             </SectionShell>
 
-            {/* 03 / 05 — RISK ANALYSIS */}
-            <SectionShell
-              id="risk"
-              indexLabel="03 / 05"
-              eyebrowTag="SGP4 GEOMETRIC CONJUNCTION SCREENING"
-              heading={['CLOSE-APPROACH RISK']}
-              headerRight={riskContextHeaderCard}
-            >
-              <ErrorBoundary pageName="Risk Analysis">
+            {/* PAGE 3: RISK */}
+            <SectionShell id="risk" heading="Close-Approach Risk">
+              <ErrorBoundary pageName="Risk">
                 <RiskAnalysisView
                   conjunctions={conjunctions}
                   selectedConjunction={selectedConjunction}
@@ -529,20 +321,10 @@ const AppContent: React.FC = () => {
               </ErrorBoundary>
             </SectionShell>
 
-            {/* 04 / 05 — MISSION IMPACT */}
-            <SectionShell
-              id="impact"
-              indexLabel="04 / 05"
-              eyebrowTag="EARTH-SERVICE CONTINUITY · AI BRIEFINGS"
-              heading={['MISSION IMPACT']}
-            >
-              <ErrorBoundary pageName="Mission Impact Assessment">
-                <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-                  <p className="body-sm !max-w-2xl">
-                    Evaluates downstream Earth-level service impact and matches alternative
-                    satellite capabilities with explicit redundancy gaps.
-                  </p>
-
+            {/* PAGE 4: IMPACT */}
+            <SectionShell id="impact" heading="Mission Impact">
+              <ErrorBoundary pageName="Impact">
+                <div className="max-w-[1440px] w-full mx-auto px-5 sm:px-8 lg:px-12">
                   <MissionImpactView
                     missionProfile={selectedMissionProfile}
                     conjunction={selectedConjunction}
@@ -559,16 +341,10 @@ const AppContent: React.FC = () => {
               </ErrorBoundary>
             </SectionShell>
 
-            {/* 05 / 05 — ALERTS CENTRE */}
-            <SectionShell
-              id="alerts"
-              indexLabel="05 / 05"
-              eyebrowTag="OPERATIONAL TRIAGE · INCIDENT DOSSIERS"
-              heading={['ORBITAL ALERTS']}
-              disableExitParallax
-            >
-              <ErrorBoundary pageName="Alerts Centre">
-                <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8">
+            {/* PAGE 5: ALERTS */}
+            <SectionShell id="alerts" heading="Orbital Alerts">
+              <ErrorBoundary pageName="Alerts">
+                <div className="max-w-[1440px] w-full mx-auto px-5 sm:px-8 lg:px-12">
                   <AlertsCentre
                     conjunctions={conjunctions}
                     selectedConjunction={selectedConjunction}
@@ -595,8 +371,9 @@ const AppContent: React.FC = () => {
         )}
       </main>
 
-      {/* Global Incident Dossier Drawer (accessible from any section; locks Lenis while open) */}
-      <ConjunctionDossierDrawer
+      {/* Global Incident Dossier Drawer */}
+      <div className="pointer-events-auto">
+        <ConjunctionDossierDrawer
         conjunction={dossierConjunction}
         isOpen={Boolean(dossierConjunction)}
         onClose={closeDossier}
@@ -615,26 +392,15 @@ const AppContent: React.FC = () => {
           }
           window.requestAnimationFrame(() => scrollToSection('impact'));
         }}
-      />
+        />
+      </div>
 
-      {/* Global Scientific Disclaimer Footer */}
-      <footer className="mt-auto py-5 text-xs text-[#94adc9] z-10 relative">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
-          <div className="divider-h" aria-hidden="true" />
-          <div className="flex flex-col items-start gap-2.5 text-left">
-            <div className="flex items-start space-x-2.5">
-              <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" strokeWidth={1.6} />
-              <p className="text-xs leading-relaxed text-[#b4c6dc] text-left">
-                <strong className="text-slate-100 font-semibold">ASTRAVIGIL Scientific Disclaimer:</strong>{' '}
-                {SCIENTIFIC_DISCLAIMERS.PRELIMINARY_SCREENING} {SCIENTIFIC_DISCLAIMERS.NO_INVENTED_PROBABILITY}
-              </p>
-            </div>
-            <div className="text-xs font-sans font-medium text-[#94adc9] text-left">
-              <span>ASTRAVIGIL Space-Tech Platform • Live Integration Edition</span>
-              <span className="mx-2 text-slate-600">•</span>
-              <span className="text-[#b4c6dc]">Imagery: NASA</span>
-            </div>
-          </div>
+      {/* Single-Line Warm Disclaimer Footer */}
+      <footer className="mt-auto py-6 text-[13px] font-light text-[var(--text-2)] z-10 relative">
+        <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+          <p className="text-[13px] font-light text-[var(--text-2)] max-w-none">
+            {SCIENTIFIC_DISCLAIMERS.PRELIMINARY_SCREENING} {SCIENTIFIC_DISCLAIMERS.NO_INVENTED_PROBABILITY} Imagery: NASA.
+          </p>
         </div>
       </footer>
     </div>
