@@ -128,11 +128,18 @@ def map_score_to_tier(score: int) -> TierDefinition:
 
 
 def get_cors_origins() -> list[str]:
-    """Read allowed CORS origins from CORS_ORIGINS env var (comma-separated)."""
-    raw = os.getenv("CORS_ORIGINS", "http://localhost:5173").strip()
-    if not raw:
-        return ["http://localhost:5173"]
-    return [origin.strip() for origin in raw.split(",") if origin.strip()]
+    """Read allowed CORS origins from ALLOWED_ORIGINS (or legacy CORS_ORIGINS), excluding '*'."""
+    raw = (
+        os.getenv("ALLOWED_ORIGINS")
+        or os.getenv("CORS_ORIGINS")
+        or "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173"
+    ).strip()
+    origins = [
+        origin.strip().rstrip("/")
+        for origin in raw.split(",")
+        if origin.strip() and origin.strip() != "*"
+    ]
+    return origins or ["http://localhost:3000", "http://localhost:5173"]
 
 
 def get_llm_api_key() -> str:

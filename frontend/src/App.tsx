@@ -234,12 +234,9 @@ const AppContent: React.FC = () => {
             <DesignSystemTestPage onExitTestPage={() => scrollToSection('overview', true)} />
           </div>
         ) : loading ? (
-          <div className="pointer-events-auto w-full max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 flex flex-col items-start justify-center h-96 space-y-3">
-            <p className="text-[14px] text-[var(--gold)] font-light">
-              Synchronizing orbital and mission telemetry...
-            </p>
+          <div className="pointer-events-auto w-full max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 pt-28 flex flex-col items-start justify-center h-96 space-y-2">
             <p className="text-[13px] text-[var(--text-2)] font-light">
-              Connecting to Orbital Risk and Mission Intelligence services.
+              Connecting to live data…
             </p>
           </div>
         ) : error ? (

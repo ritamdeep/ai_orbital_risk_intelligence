@@ -2,18 +2,25 @@
  * ASTRAVIGIL Shared API Client Wrapper
  *
  * Implements:
- * - Configurable base URLs from VITE_ORBITAL_API_URL and VITE_MISSION_API_URL
- * - Standard 8s timeout with AbortController (configurable per-call, e.g. 20s for AI briefing)
+ * - Single unified backend URL from VITE_API_BASE_URL (default http://localhost:8000),
+ *   with optional legacy overrides VITE_ORBITAL_API_URL / VITE_MISSION_API_URL
+ * - Standard 8s timeout with AbortController
  * - Typed ApiError with machine-readable codes and status
  * - Strict security: zero credential or secret logging
  * - Support for VITE_USE_MOCK=true local testing override
  */
 
-export const ORBITAL_API_BASE =
-  import.meta.env.VITE_ORBITAL_API_URL || 'http://localhost:8000';
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+).replace(/\/+$/, '');
 
-export const MISSION_API_BASE =
-  import.meta.env.VITE_MISSION_API_URL || 'http://localhost:8001';
+export const ORBITAL_API_BASE = (
+  import.meta.env.VITE_ORBITAL_API_URL || API_BASE_URL
+).replace(/\/+$/, '');
+
+export const MISSION_API_BASE = (
+  import.meta.env.VITE_MISSION_API_URL || API_BASE_URL
+).replace(/\/+$/, '');
 
 export const FORCE_MOCK_MODE =
   import.meta.env.VITE_USE_MOCK === 'true' ||

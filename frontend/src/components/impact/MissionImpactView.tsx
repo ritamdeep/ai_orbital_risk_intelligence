@@ -149,7 +149,13 @@ export const MissionImpactView: React.FC<MissionImpactViewProps> = ({
           {/* Merged Gray Note (no status chips) */}
           <ScrollReveal delayIndex={1}>
             <p className="text-[13px] font-light text-[var(--text-2)]">
-              {summarySourceLabel} · {overallFidelity === 'Live' ? 'Live mission data' : 'Mock illustrative values'} · Preliminary screening is not a validated CDM; criticality does not alter orbital mechanics.
+              {summarySourceLabel} ·{' '}
+              {overallFidelity === 'Live'
+                ? 'Live mission data'
+                : overallFidelity === 'Snapshot'
+                ? 'Saved snapshot data'
+                : 'Mock illustrative values'}{' '}
+              · Preliminary screening is not a validated CDM; criticality does not alter orbital mechanics.
             </p>
           </ScrollReveal>
         </div>

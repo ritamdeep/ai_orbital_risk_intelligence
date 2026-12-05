@@ -144,21 +144,16 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSelectPage,
   activeAlertCount,
 }) => {
-  const { overallFidelity } = useOrbitalIntelligence();
+  const { overallFidelity, isWakingUp } = useOrbitalIntelligence();
 
   const fidelityDotClass =
     overallFidelity === 'Live'
       ? 'bg-[var(--risk-routine)]'
-      : overallFidelity === 'Partial'
+      : overallFidelity === 'Snapshot' || overallFidelity === 'Partial'
       ? 'bg-[var(--risk-elevated)]'
       : 'bg-[var(--text-2)]';
 
-  const fidelityLabel =
-    overallFidelity === 'Live'
-      ? 'Live'
-      : overallFidelity === 'Partial'
-      ? 'Partial'
-      : 'Mock';
+  const fidelityLabel = overallFidelity;
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 h-[88px] pointer-events-none bg-transparent">
@@ -174,22 +169,29 @@ export const Navbar: React.FC<NavbarProps> = ({
       <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 pt-2.5 md:pt-0 md:h-16 flex flex-col md:flex-row md:items-center justify-between gap-1.5 md:gap-4">
         {/* Top Row on Mobile / Left Group on Desktop */}
         <div className="flex items-center justify-between md:justify-start gap-6 sm:gap-10 min-w-0 md:flex-1">
-          <a
-            href="#overview"
-            onClick={(e) => {
-              e.preventDefault();
-              onSelectPage('overview');
-            }}
-            className="pointer-events-auto flex items-center gap-3 shrink-0 text-left focus-visible:outline-none"
-          >
-            <span className="nav-logo text-[13px] sm:text-[14px] font-light tracking-[0.15em] text-[var(--text)]">
-              ASTRAVIGIL
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-[12px] sm:text-[13px] font-light text-[var(--text-2)]">
-              <span className={`w-2 h-2 rounded-full ${fidelityDotClass}`} />
-              <span>{fidelityLabel}</span>
-            </span>
-          </a>
+          <div className="relative shrink-0">
+            <a
+              href="#overview"
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectPage('overview');
+              }}
+              className="pointer-events-auto flex items-center gap-3 shrink-0 text-left focus-visible:outline-none"
+            >
+              <span className="nav-logo text-[13px] sm:text-[14px] font-light tracking-[0.15em] text-[var(--text)]">
+                ASTRAVIGIL
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[12px] sm:text-[13px] font-light text-[var(--text-2)]">
+                <span className={`w-2 h-2 rounded-full ${fidelityDotClass}`} />
+                <span>{fidelityLabel}</span>
+              </span>
+            </a>
+            {isWakingUp && overallFidelity !== 'Live' && (
+              <span className="hidden md:block absolute left-0 top-full mt-0.5 whitespace-nowrap text-[11px] font-light text-[var(--text-3)] pointer-events-none">
+                Connecting to live data…
+              </span>
+            )}
+          </div>
 
           {/* Desktop Nav Links with Single Sliding Indicator */}
           <NavLinksTrack

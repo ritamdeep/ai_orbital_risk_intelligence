@@ -39,7 +39,35 @@ import { MOCK_SPACE_OBJECTS, MOCK_MISSION_PROFILES } from '../services/mock/mock
 import { MOCK_SATELLITE_CATALOGUE } from '../services/mock/mockSatelliteIntelligence';
 import { MOCK_CONJUNCTIONS, MOCK_AI_BRIEFINGS } from '../services/mock/mockConjunctions';
 
-export type SystemDataFidelity = 'Live' | 'Partial' | 'Mock';
+export type FeedSourceState = 'real' | 'snapshot' | 'mock';
+export type SystemDataFidelity = 'Live' | 'Snapshot' | 'Partial' | 'Mock';
+
+const SNAPSHOT_KEYS = {
+  orbital: 'astravigil_snapshot_orbital_objects',
+  mission: 'astravigil_snapshot_mission_satellites',
+  conjunctions: 'astravigil_snapshot_conjunctions',
+  profilePrefix: 'astravigil_snapshot_profile_',
+} as const;
+
+function saveSnapshot<T>(key: string, data: T): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(data));
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+function loadSnapshot<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length === 0) return null;
+    return parsed as T;
+  } catch {
+    return null;
+  }
+}
 
 interface OrbitalIntelligenceContextType {
   // Primary datasets
@@ -64,11 +92,12 @@ interface OrbitalIntelligenceContextType {
 
   // System status & provenance
   loading: boolean;
+  isWakingUp: boolean;
   conjunctionsLoading: boolean;
   briefingLoading: boolean;
   error: string | null;
-  orbitalSource: 'real' | 'mock';
-  missionSource: 'real' | 'mock';
+  orbitalSource: FeedSourceState;
+  missionSource: FeedSourceState;
   overallFidelity: SystemDataFidelity;
 
   // Actions
@@ -117,18 +146,20 @@ export const OrbitalIntelligenceProvider: React.FC<{ children: React.ReactNode }
   const [aiBriefing, setAiBriefing] = useState<OperatorAIBriefing | null>(null);
 
   const [loading, setLoading] = useState<boolean>(true);
+  const [isWakingUp, setIsWakingUp] = useState<boolean>(!FORCE_MOCK_MODE);
   const [conjunctionsLoading, setConjunctionsLoading] = useState<boolean>(false);
   const [briefingLoading, setBriefingLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [orbitalSource, setOrbitalSource] = useState<'real' | 'mock'>('mock');
-  const [missionSource, setMissionSource] = useState<'real' | 'mock'>('mock');
+  const [orbitalSource, setOrbitalSource] = useState<FeedSourceState>('mock');
+  const [missionSource, setMissionSource] = useState<FeedSourceState>('mock');
+  const wakeAttemptsRef = useRef<number>(0);
 
   // Cache for loaded mission profiles: noradId -> profile
   const profileCache = useRef<Record<number, SatelliteMissionProfile>>({});
 
   // 1. Fetch Orbital Satellites
-  const fetchOrbitalObjects = async (): Promise<{ objs: SpaceObjectSummary[]; source: 'real' | 'mock' }> => {
+  const fetchOrbitalObjects = async (): Promise<{ objs: SpaceObjectSummary[]; source: FeedSourceState }> => {
     if (FORCE_MOCK_MODE) {
       return { objs: MOCK_SPACE_OBJECTS, source: 'mock' };
     }
@@ -136,11 +167,16 @@ export const OrbitalIntelligenceProvider: React.FC<{ children: React.ReactNode }
       const liveDtos = await orbitalApi.getSatellites();
       if (Array.isArray(liveDtos) && liveDtos.length > 0) {
         const adapted = liveDtos.map(adaptOrbitalToSpaceObject);
+        saveSnapshot(SNAPSHOT_KEYS.orbital, adapted);
         return { objs: adapted, source: 'real' };
       }
       throw new Error('Empty satellite list from orbital API');
     } catch (err) {
-      console.warn('[ASTRAVIGIL] Orbital API unavailable, falling back to mock space objects:', err);
+      console.warn('[ASTRAVIGIL] Orbital API unavailable, checking snapshot/mock fallback:', err);
+      const snap = loadSnapshot<SpaceObjectSummary[]>(SNAPSHOT_KEYS.orbital);
+      if (snap) {
+        return { objs: snap, source: 'snapshot' };
+      }
       return { objs: MOCK_SPACE_OBJECTS, source: 'mock' };
     }
   };
@@ -148,7 +184,7 @@ export const OrbitalIntelligenceProvider: React.FC<{ children: React.ReactNode }
   // 2. Fetch Mission Satellites Catalogue
   const fetchMissionSatellites = async (
     orbitalObjs: SpaceObjectSummary[]
-  ): Promise<{ catalogue: SatelliteCatalogueItem[]; source: 'real' | 'mock' }> => {
+  ): Promise<{ catalogue: SatelliteCatalogueItem[]; source: FeedSourceState }> => {
     if (FORCE_MOCK_MODE) {
       return { catalogue: MOCK_SATELLITE_CATALOGUE, source: 'mock' };
     }
@@ -159,42 +195,47 @@ export const OrbitalIntelligenceProvider: React.FC<{ children: React.ReactNode }
           const matchedOrbital = orbitalObjs.find((o) => isSameSatellite(o.norad_id, mSat.noradId));
           return adaptToCatalogueItem(mSat, matchedOrbital);
         });
+        saveSnapshot(SNAPSHOT_KEYS.mission, joined);
         return { catalogue: joined, source: 'real' };
       }
       throw new Error('Empty mission satellite list from mission API');
     } catch (err) {
-      console.warn('[ASTRAVIGIL] Mission API unavailable, falling back to mock catalogue:', err);
+      console.warn('[ASTRAVIGIL] Mission API unavailable, checking snapshot/mock catalogue:', err);
+      const snap = loadSnapshot<SatelliteCatalogueItem[]>(SNAPSHOT_KEYS.mission);
+      if (snap) {
+        return { catalogue: snap, source: 'snapshot' };
+      }
       return { catalogue: MOCK_SATELLITE_CATALOGUE, source: 'mock' };
     }
   };
 
   // 3. Fetch Conjunction Screenings
-  const fetchConjunctionEvents = async (): Promise<{ events: ConjunctionEvent[]; source: 'real' | 'mock' }> => {
-    if (FORCE_MOCK_MODE) {
-      const mergedMock = MOCK_CONJUNCTIONS.map((c) => {
+  const fetchConjunctionEvents = async (): Promise<{ events: ConjunctionEvent[]; source: FeedSourceState }> => {
+    const mergeStatuses = (items: ConjunctionEvent[]) =>
+      items.map((c) => {
         const stored = getStoredStatus(c.conjunction_id);
         return stored ? { ...c, investigation_status: stored } : c;
       });
-      return { events: mergedMock, source: 'mock' };
+
+    if (FORCE_MOCK_MODE) {
+      return { events: mergeStatuses(MOCK_CONJUNCTIONS), source: 'mock' };
     }
     try {
       // Query wide window to ensure active encounters are surfaced
       const liveConjDtos = await orbitalApi.getConjunctions({ windowHours: 168, maxSeparationKm: 200 });
       if (Array.isArray(liveConjDtos) && liveConjDtos.length > 0) {
-        const adapted = liveConjDtos.map(adaptConjunctionEvent).map((c) => {
-          const stored = getStoredStatus(c.conjunction_id);
-          return stored ? { ...c, investigation_status: stored } : c;
-        });
-        return { events: adapted, source: 'real' };
+        const adapted = liveConjDtos.map(adaptConjunctionEvent);
+        saveSnapshot(SNAPSHOT_KEYS.conjunctions, adapted);
+        return { events: mergeStatuses(adapted), source: 'real' };
       }
       throw new Error('Empty conjunctions from orbital API');
     } catch (err) {
-      console.warn('[ASTRAVIGIL] Orbital conjunction screening unavailable, falling back to mock events:', err);
-      const mergedMock = MOCK_CONJUNCTIONS.map((c) => {
-        const stored = getStoredStatus(c.conjunction_id);
-        return stored ? { ...c, investigation_status: stored } : c;
-      });
-      return { events: mergedMock, source: 'mock' };
+      console.warn('[ASTRAVIGIL] Orbital conjunction screening unavailable, checking snapshot/mock events:', err);
+      const snap = loadSnapshot<ConjunctionEvent[]>(SNAPSHOT_KEYS.conjunctions);
+      if (snap) {
+        return { events: mergeStatuses(snap), source: 'snapshot' };
+      }
+      return { events: mergeStatuses(MOCK_CONJUNCTIONS), source: 'mock' };
     }
   };
 
@@ -220,9 +261,15 @@ export const OrbitalIntelligenceProvider: React.FC<{ children: React.ReactNode }
         ]);
         const profile = adaptToMissionProfile(cap, crit, alts);
         profileCache.current[normId] = profile;
+        saveSnapshot(`${SNAPSHOT_KEYS.profilePrefix}${normId}`, profile);
         return profile;
       } catch (err) {
-        console.warn(`[ASTRAVIGIL] Failed to fetch live mission profile for NORAD ${normId}, falling back to mock:`, err);
+        console.warn(`[ASTRAVIGIL] Failed to fetch live mission profile for NORAD ${normId}, checking snapshot/mock:`, err);
+        const snapProfile = loadSnapshot<SatelliteMissionProfile>(`${SNAPSHOT_KEYS.profilePrefix}${normId}`);
+        if (snapProfile) {
+          profileCache.current[normId] = snapProfile;
+          return snapProfile;
+        }
         const mockProfile = MOCK_MISSION_PROFILES[normId] || MOCK_MISSION_PROFILES[44431] || null;
         if (mockProfile) profileCache.current[normId] = mockProfile;
         return mockProfile;
@@ -269,21 +316,35 @@ export const OrbitalIntelligenceProvider: React.FC<{ children: React.ReactNode }
     []
   );
 
-  // Initial Full Load
-  const refetchAll = useCallback(async () => {
-    setLoading(true);
+  // Initial Full Load (silent background wake-up state, never shows hard error on fallback)
+  const refetchAll = useCallback(async (isInitialBoot: boolean = true) => {
+    if (isInitialBoot) setLoading(true);
+    if (!FORCE_MOCK_MODE) setIsWakingUp(true);
     setError(null);
     try {
       const [orbRes, conjRes] = await Promise.all([fetchOrbitalObjects(), fetchConjunctionEvents()]);
 
       setObjects(orbRes.objs);
-      setOrbitalSource(orbRes.source);
+      const effectiveOrbSource: FeedSourceState =
+        orbRes.source === 'real' && conjRes.source === 'real'
+          ? 'real'
+          : orbRes.source === 'snapshot' || conjRes.source === 'snapshot'
+          ? 'snapshot'
+          : orbRes.source;
+      setOrbitalSource(effectiveOrbSource);
 
       setConjunctions(conjRes.events);
 
       const missRes = await fetchMissionSatellites(orbRes.objs);
       setSatellites(missRes.catalogue);
       setMissionSource(missRes.source);
+
+      if (effectiveOrbSource === 'real' && missRes.source === 'real') {
+        wakeAttemptsRef.current = 0;
+        setIsWakingUp(false);
+      } else if (FORCE_MOCK_MODE || wakeAttemptsRef.current >= 3) {
+        setIsWakingUp(false);
+      }
 
       // Honor ?satellite=NORAD and ?event=CONJ_ID URL params on load
       let targetId = 44431;
@@ -329,10 +390,10 @@ export const OrbitalIntelligenceProvider: React.FC<{ children: React.ReactNode }
         await fetchBriefingForConjunction(initConj);
       }
     } catch (err: any) {
-      console.error('[ASTRAVIGIL] Fatal error during data initialization:', err);
-      setError(err?.message || 'Failed to initialize space intelligence feeds.');
+      console.error('[ASTRAVIGIL] Unexpected initialization error, keeping fallback state:', err);
+      setIsWakingUp(false);
     } finally {
-      setLoading(false);
+      if (isInitialBoot) setLoading(false);
     }
   }, [fetchMissionProfileForSatellite, fetchBriefingForConjunction]);
 
@@ -352,8 +413,25 @@ export const OrbitalIntelligenceProvider: React.FC<{ children: React.ReactNode }
   }, []);
 
   useEffect(() => {
-    refetchAll();
+    refetchAll(true);
   }, [refetchAll]);
+
+  // Background wake-up retries while waiting for cold-booting Render backend
+  useEffect(() => {
+    if (FORCE_MOCK_MODE || loading) return;
+    if (orbitalSource === 'real' && missionSource === 'real') return;
+    if (!isWakingUp || wakeAttemptsRef.current >= 3) {
+      setIsWakingUp(false);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      wakeAttemptsRef.current += 1;
+      refetchAll(false);
+    }, 10000);
+
+    return () => window.clearTimeout(timer);
+  }, [loading, isWakingUp, orbitalSource, missionSource, refetchAll]);
 
   // Set up 60s conjunction refresh interval
   useEffect(() => {
@@ -458,6 +536,8 @@ export const OrbitalIntelligenceProvider: React.FC<{ children: React.ReactNode }
     overallFidelity = 'Live';
   } else if (orbitalSource === 'real' || missionSource === 'real') {
     overallFidelity = 'Partial';
+  } else if (orbitalSource === 'snapshot' || missionSource === 'snapshot') {
+    overallFidelity = 'Snapshot';
   } else {
     overallFidelity = 'Mock';
   }
@@ -483,6 +563,7 @@ export const OrbitalIntelligenceProvider: React.FC<{ children: React.ReactNode }
     openDossier,
     closeDossier,
     loading,
+    isWakingUp,
     conjunctionsLoading,
     briefingLoading,
     error,

@@ -69,7 +69,7 @@ function resolveOrbitalNoradId(id: number): number {
 
 export const orbitalApi = {
   async getHealth(options?: FetchOptions): Promise<OrbitalHealthResponse> {
-    return apiFetch<OrbitalHealthResponse>(`${ORBITAL_API_BASE}/health`, options);
+    return apiFetch<OrbitalHealthResponse>(`${ORBITAL_API_BASE}/api/orbital/health`, options);
   },
 
   async getSatellites(

@@ -197,7 +197,7 @@ export interface BriefingResponseDto {
 
 export const missionApi = {
   async getHealth(options?: FetchOptions): Promise<MissionHealthResponse> {
-    return apiFetch<MissionHealthResponse>(`${MISSION_API_BASE}/health`, options);
+    return apiFetch<MissionHealthResponse>(`${MISSION_API_BASE}/api/mission/health`, options);
   },
 
   async getSatellites(
@@ -244,13 +244,13 @@ export const missionApi = {
     payload: BriefingRequestPayload = {},
     options?: FetchOptions
   ): Promise<BriefingResponseDto> {
-    // 20 second timeout for briefing (LLM or rule-based synthesis)
+    // Standard 8 second timeout so wake-up fallback triggers cleanly
     return apiFetch<BriefingResponseDto>(
       `${MISSION_API_BASE}/api/mission/satellites/${noradId}/briefing`,
       {
         method: 'POST',
         body: JSON.stringify(payload),
-        timeoutMs: options?.timeoutMs ?? 20000,
+        timeoutMs: options?.timeoutMs ?? 8000,
         ...options,
       }
     );

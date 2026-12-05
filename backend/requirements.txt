@@ -1,0 +1,7 @@
+# ASTRAVIGIL Unified Production Dependencies (Orbital Risk + Mission Intelligence)
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+pydantic==2.14.4
+httpx==0.28.1
+sgp4==2.27
+numpy==2.5.5
