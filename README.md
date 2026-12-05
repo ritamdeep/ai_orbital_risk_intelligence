@@ -4,9 +4,19 @@
 
 > *Beyond Collision Detection. Protecting What Satellites Make Possible.*
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-astravigilfrontendonly.vercel.app-E6B866?style=flat-square)](https://astravigilfrontendonly.vercel.app)
+
+🌐 **Live demo:** https://astravigilfrontendonly.vercel.app
+
 ASTRAVIGIL helps satellite operators understand potential orbital threats, see how important the affected satellite is, estimate which Earth-level services depend on it, and discover possible alternative satellite services.
 
 It is **not** just a satellite tracker or a generic AI chatbot. Its core value is connecting **orbital risk intelligence** with **mission criticality** and **real-world service continuity**.
+
+## Live Demo
+
+- **Web App:** https://astravigilfrontendonly.vercel.app
+- **Backend API Docs:** https://ai-orbital-risk-intelligence.onrender.com/docs *(note: it may take about a minute to wake up)*
+- **Note:** The backend runs on a free tier and may take up to a minute to wake up on the first visit. The dashboard shows a **Live**, **Snapshot** or **Mock** badge depending on data availability.
 
 <!-- Add screenshots here -->
 <!-- ![Overview](docs/screenshots/overview.png) -->
@@ -73,22 +83,25 @@ Finds satellites with similar missions, compares sensor, coverage, resolution, r
 ## Architecture
 
 ```mermaid
+%%{init: {"theme": "dark", "themeVariables": {"fontSize": "13px", "fontFamily": "Arial, Helvetica, sans-serif"}, "flowchart": {"htmlLabels": true, "padding": 24, "nodeSpacing": 60, "rankSpacing": 70, "wrappingWidth": 260, "curve": "basis"}}}%%
 flowchart TD
-    UI["Frontend Dashboard<br/>(React + Vite + TypeScript)"]
-    UI -->|REST| ORB["Orbital Risk Backend<br/>(FastAPI, port 8000)"]
-    UI -->|REST| MIS["Mission Intelligence Backend<br/>(FastAPI, port 8001)"]
+    UI["Frontend Dashboard<br/>(React + Vite +<br/>TypeScript)"]
+    UI -->|REST| ORB["Orbital Risk<br/>Backend<br/>(FastAPI, port 8000)"]
+    UI -->|REST| MIS["Mission Intelligence<br/>Backend<br/>(FastAPI, port 8001)"]
 
-    ORB --> TLE["Public TLE / GP data"]
-    ORB --> SGP4["SGP4 propagation"]
-    SGP4 --> CA["Close-approach screening"]
-    CA --> ALERTS["Preliminary alerts"]
+    ORB --> TLE["Public TLE / GP<br/>data"]
+    ORB --> SGP4["SGP4<br/>propagation"]
+    SGP4 --> CA["Close-approach<br/>screening"]
+    CA --> ALERTS["Preliminary<br/>alerts"]
 
-    MIS --> DB["Mission database"]
-    DB --> CRIT["Explainable criticality score"]
-    CRIT --> IMPACT["Earth impact analysis"]
-    IMPACT --> ALT["Alternative identification"]
-    MIS --> LLM["LLM explanations<br/>(rule-based fallback)"]
+    MIS --> DB["Mission<br/>database"]
+    DB --> CRIT["Explainable<br/>criticality score"]
+    CRIT --> IMPACT["Earth impact<br/>analysis"]
+    IMPACT --> ALT["Alternative<br/>identification"]
+    MIS --> LLM["LLM explanations<br/>(rule-based<br/>fallback)"]
 ```
+
+![Architecture](docs/architecture.svg)
 
 Design rules:
 - The frontend only consumes structured APIs. **No orbital calculations run in the frontend.**
